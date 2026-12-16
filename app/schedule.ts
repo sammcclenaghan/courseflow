@@ -59,10 +59,9 @@ export function add(
   return [...entries, { code, crns, color: freeColor(entries) }];
 }
 
-/** `wanted` if no course in the week has it, else the lowest colour none has. */
-function freeColor(entries: Entry[], wanted = 0) {
+/** The lowest colour no course in the week has. */
+function freeColor(entries: Entry[]) {
   const taken = (color: number) => entries.some((e) => e.color === color);
-  if (!taken(wanted)) return wanted;
   let color = 0;
   while (taken(color)) color++;
   return color;
@@ -70,12 +69,6 @@ function freeColor(entries: Entry[], wanted = 0) {
 
 export const remove = (entries: Entry[], code: string) =>
   entries.filter((entry) => entry.code !== code);
-
-/** A removed course back in the week as it was, in its old colour if that's still free. */
-export function putBack(entries: Entry[], entry: Entry): Entry[] {
-  if (entries.some((e) => e.code === entry.code)) return entries;
-  return [...entries, { ...entry, color: freeColor(entries, entry.color) }];
-}
 
 /** An entry's sections that are still offered, in section order. */
 export const picked = ({ code, crns }: Entry, sections: TermSections) =>

@@ -1,7 +1,7 @@
 import { displayCode } from "../../catalog/codes.ts";
 import { column, DAYS, half, span, time } from "../format.ts";
 import { type Block, type Clash, once } from "../schedule.ts";
-import { go, MOVE } from "./motion.ts";
+import { go, LEAVE, MOVE } from "./motion.ts";
 import "./week.css";
 
 // Course colours: blue, green, orange, purple, pink, yellow, teal, and a grey for the eighth. Each is a hue h, a chroma
@@ -107,6 +107,25 @@ export function land(week: Element, code: string, spring: object) {
         { duration: 0.3, ease: [0.19, 1, 0.22, 1], delay },
       ).then(() => el.style.removeProperty("filter"));
     });
+}
+
+/**
+ * A course leaves: a copy of each of its blocks stays where it was and fades and shrinks out on the leaving spring
+ * while the real ones unmount, so you see what went. Call just before the change: leave(the .week or .pw, its code).
+ */
+export function leave(week: Element, code: string) {
+  for (const el of week.querySelectorAll<HTMLElement>(
+    `[data-code="${code}"]`,
+  )) {
+    const ghost = el.cloneNode(true) as HTMLElement;
+    ghost.removeAttribute("data-code"); // so land() and settle() never pick it up
+    ghost.removeAttribute("data-key");
+    ghost.inert = true;
+    ghost.ariaHidden = "true";
+    ghost.style.pointerEvents = "none";
+    el.parentElement?.append(ghost);
+    go(ghost, { opacity: 0, scale: 0.9 }, LEAVE).then(() => ghost.remove());
+  }
 }
 
 // A week of classes, Monday to Friday, at least 8am to 8pm, for a wide screen. `today`: the column to mark. Blocks

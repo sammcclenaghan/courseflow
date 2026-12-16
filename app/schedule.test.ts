@@ -11,7 +11,6 @@ import {
   lowestSections,
   missingTypes,
   onWeek,
-  putBack,
   registration,
   remove,
   rowChoice,
@@ -377,15 +376,5 @@ describe("wouldClash", () => {
     expect(wouldClash(stat, sections, "SENG265", b03)).toBe(true);
     expect(wouldClash(stat, sections, "SENG265", a01)).toBe(false);
     expect(wouldClash([], sections, "SENG265", b03)).toBe(false);
-  });
-});
-
-describe("putBack", () => {
-  it("restores a removed course as it was, in its colour if free", () => {
-    const gone = remove(week, "SENG265");
-    expect(putBack(gone, week[0])).toEqual([week[1], week[0]]);
-    const taken = add(gone, "X", [section("A01", "Lecture")]);
-    expect(putBack(taken, week[0]).at(-1)).toEqual({ ...week[0], color: 2 });
-    expect(putBack(week, week[0])).toBe(week);
   });
 });

@@ -7,7 +7,13 @@ import { tint } from "../components/week.tsx";
 import { termName } from "../format.ts";
 import { lead, onWeek, picked, registration } from "../schedule.ts";
 import { entries, notice, term, termSections } from "../store.ts";
-import { missing, openClass, removeCourse, title } from "../week-flow.tsx";
+import {
+  missing,
+  openClass,
+  removeCourse,
+  title,
+  undo,
+} from "../week-flow.tsx";
 import "./register.css";
 
 /** Where a section meets, saying so when it can't sit on the Mon–Fri week. */
@@ -59,7 +65,7 @@ export function Register() {
       <span>
         Removed <b>{displayCode(u.entry.code)}</b>
       </span>
-      <button type="button" class="register-small" onClick={n?.undo}>
+      <button type="button" class="register-small" onClick={() => undo(n)}>
         Undo
       </button>
     </div>

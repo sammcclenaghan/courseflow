@@ -17,7 +17,7 @@ import {
   DipBar,
   when,
 } from "./components/tray-views.tsx";
-import type { WeekEvent } from "./components/week.tsx";
+import { land, leave, type WeekEvent } from "./components/week.tsx";
 import { loadIndex } from "./data.ts";
 import { column } from "./format.ts";
 import {
@@ -41,6 +41,7 @@ import {
   setEntries,
   term,
   termSections,
+  type Undo,
   undoable,
 } from "./store.ts";
 import "./week-flow.css";
@@ -164,11 +165,35 @@ function back() {
 
 // ── Removing, with undo ──
 
+/** The week on screen: the desktop's or the phone's (they never show together). */
+const week = () => document.querySelector(".week, .pw");
+
+/** Courses land on the week with the delight bloom, once they're drawn: an add, an Add back, an undo. */
+export const landed = (codes: string[]) =>
+  requestAnimationFrame(() => {
+    const el = week();
+    if (el) for (const code of codes) land(el, code, DELIGHT);
+  });
+
+/** Courses leave the week, fading out where they were. Call just before taking them out. */
+export function left(codes: string[]) {
+  const el = week();
+  if (el) for (const code of codes) leave(el, code);
+}
+
+/** Takes back a change (store.notice), landing every course it brings back, so an undo moves like an add. */
+export function undo(u: Undo) {
+  const had = new Set(entries.peek().map((e) => e.code));
+  u.undo();
+  landed(entries.peek().flatMap((e) => (had.has(e.code) ? [] : [e.code])));
+}
+
 /** Takes a course out of the week, with the undo on offer (store.undoable): the pill, and Register in its place. */
 export function removeCourse(code: string) {
   const list = entries.peek();
   const index = list.findIndex((e) => e.code === code);
   if (index < 0) return;
+  left([code]);
   undoable(
     `Removed ${displayCode(code)}`,
     () => setEntries(remove(list, code)),
@@ -398,7 +423,7 @@ export function WeekNotice({ noUndo }: { noUndo?: boolean }) {
     content = (
       <>
         <span class="notice-text">{u.text}</span>
-        <button type="button" class="notice-button" onClick={u.undo}>
+        <button type="button" class="notice-button" onClick={() => undo(u)}>
           Undo
         </button>
       </>

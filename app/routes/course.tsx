@@ -3,26 +3,23 @@ import { displayCode } from "../../catalog/codes.ts";
 import type { Course } from "../../catalog/courses.ts";
 import type { Requisite } from "../../catalog/requisites.ts";
 import type { Section } from "../../catalog/terms.ts";
-import { DELIGHT, MOVE } from "../components/motion.ts";
+import { MOVE } from "../components/motion.ts";
 import { classLabel, when } from "../components/tray-views.tsx";
-import { land } from "../components/week.tsx";
 import { loadCourse, loadIndex } from "../data.ts";
 import { termName } from "../format.ts";
 import {
   addCourse,
   canChoose,
-  type Entry,
   lead,
   missingTypes,
   picked,
-  putBack,
-  remove,
   withChoice,
   wouldClash,
 } from "../schedule.ts";
 import {
   entries,
   loadTerm,
+  notice,
   opened,
   query,
   setEntries,
@@ -32,6 +29,7 @@ import {
   sections as termsSections,
   weekClashes,
 } from "../store.ts";
+import { landed, removeCourse, undo } from "../week-flow.tsx";
 import { titles } from "./search.tsx";
 import "./course.css";
 
@@ -42,9 +40,6 @@ const backLabel = (from: string) =>
     : from === "/search" && query.value.trim()
       ? "Results"
       : "Explore";
-
-// Courses taken off the week from here, by term and code, so "Add back" brings back the sections they had.
-const removed = new Map<string, Entry>();
 
 /** Words in a list: "Fall 2026", "Fall 2026 and Spring 2027", "A, B or C". */
 const join = (list: string[], word = "and") =>
@@ -145,7 +140,9 @@ export function CoursePage({ code }: { code: string }) {
   const week = entries.value;
   const entry = week.find((e) => e.code === code);
   const mine = entry && all ? picked(entry, all) : [];
-  const stashed = removed.get(`${now} ${code}`);
+  // Just removed (from here or anywhere): "Add back" is the same undo as the pill's, so it brings back its sections.
+  const n = notice.value;
+  const stashed = n?.term === now && n.removed?.entry.code === code ? n : null;
   // Which terms offer it, once every term has loaded, so it never says "not offered" too soon.
   const known = terms.value.every((t) => termsSections.value[t]);
   const offered = known
@@ -163,27 +160,15 @@ export function CoursePage({ code }: { code: string }) {
     ),
   ].filter((c) => c !== code);
 
-  const landed = () =>
-    requestAnimationFrame(() => {
-      const el = document.querySelector(".week, .pw");
-      if (el) land(el, code, DELIGHT);
-    });
-
   const add = (choice?: Section) => {
     if (!all) return;
-    setEntries(
-      stashed && !choice
-        ? putBack(week, stashed)
-        : addCourse(week, code, all, choice),
-    );
-    removed.delete(`${now} ${code}`);
     say(`Added ${displayCode(code)} to your week`);
-    landed();
+    if (stashed && !choice) return undo(stashed);
+    setEntries(addCourse(week, code, all, choice));
+    landed([code]);
   };
   const drop = () => {
-    if (!entry) return;
-    removed.set(`${now} ${code}`, entry);
-    setEntries(remove(week, code));
+    removeCourse(code);
     say(`Removed ${displayCode(code)} from your week`);
   };
   const pick = (section: Section) => {
