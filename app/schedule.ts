@@ -1,0 +1,262 @@
+// A student's week for one term, as plain data: which sections they picked for
+// each course, where those meet, what clashes and how to fix it. No signals or
+// DOM here, so every rule is tested in plain Node (schedule.test.ts). Days are
+// Banner's, 0 = Sunday … 6 = Saturday; times are minutes after midnight.
+import type { Section, TermSections } from "../catalog/terms.ts";
+import { addDays, weekday } from "./dates.ts";
+
+/** A course in a week: its picked sections' CRNs and its calendar colour. */
+export type Entry = { code: string; crns: string[]; color: number };
+
+/** One timed meeting of a picked section: a block on the week. */
+export type Block = {
+  code: string;
+  color: number;
+  section: Section;
+  days: number[];
+  start: number;
+  end: number;
+  startDate: string;
+  endDate: string;
+};
+
+/** Two blocks that meet at once on at least one real date. */
+export type Clash = {
+  a: Block;
+  b: Block;
+  day: number;
+  start: number;
+  end: number;
+};
+
+/**
+ * A course's leading type, the type of its first section (almost always
+ * Lecture). Its link group decides which other sections go with it.
+ */
+export const lead = (sections: Section[]) => sections[0].type;
+
+const goesWith = (section: Section, lecture: Section) =>
+  !section.group || section.group === lecture.group;
+
+/** The lowest section of each type that goes with the lowest one overall. */
+export function lowestSections(sections: Section[]): Section[] {
+  const picks = new Map<string, Section>();
+  for (const section of sections)
+    if (goesWith(section, sections[0]) && !picks.has(section.type))
+      picks.set(section.type, section);
+  return [...picks.values()];
+}
+
+/** A week with a course added, on its lowest sections and the first free colour. */
+export function add(
+  entries: Entry[],
+  code: string,
+  sections: Section[],
+): Entry[] {
+  if (entries.some((entry) => entry.code === code) || !sections.length)
+    return entries;
+  let color = 0;
+  while (entries.some((entry) => entry.color === color)) color++;
+  const crns = lowestSections(sections).map((section) => section.crn);
+  return [...entries, { code, crns, color }];
+}
+
+export const remove = (entries: Entry[], code: string) =>
+  entries.filter((entry) => entry.code !== code);
+
+/** An entry's sections that are still offered, in section order. */
+export const picked = ({ code, crns }: Entry, sections: TermSections) =>
+  (sections[code] ?? []).filter((section) => crns.includes(section.crn));
+
+/** Any lecture can be chosen; anything else must go with the lecture. */
+export function canChoose(
+  choice: Section,
+  picks: Section[],
+  sections: Section[],
+): boolean {
+  if (choice.type === lead(sections)) return true;
+  const lecture = picks.find((pick) => pick.type === lead(sections));
+  return lecture !== undefined && goesWith(choice, lecture);
+}
+
+/**
+ * A week after choosing a section: it replaces the pick of its type. A new
+ * lecture keeps the picks that still go with it and drops the rest, to be
+ * picked again, so nothing is ever chosen for you. A choice that can't be
+ * made leaves the week as it was.
+ */
+export function withChoice(
+  entries: Entry[],
+  code: string,
+  choice: Section,
+  sections: TermSections,
+): Entry[] {
+  return entries.map((entry) => {
+    if (entry.code !== code) return entry;
+    const picks = picked(entry, sections);
+    if (!canChoose(choice, picks, sections[code])) return entry;
+    const kept = picks.filter(
+      (pick) =>
+        pick.type !== choice.type &&
+        (choice.type !== lead(sections[code]) || goesWith(pick, choice)),
+    );
+    return { ...entry, crns: [...kept, choice].map((s) => s.crn) };
+  });
+}
+
+/** The types the lecture's group has that nothing is picked for yet. */
+export function missingTypes(picks: Section[], sections: Section[]): string[] {
+  const lecture = picks.find((pick) => pick.type === lead(sections));
+  if (!lecture) return [lead(sections)];
+  const needed = sections
+    .filter((section) => goesWith(section, lecture))
+    .map((section) => section.type);
+  return [...new Set(needed)].filter(
+    (type) => !picks.some((pick) => pick.type === type),
+  );
+}
+
+/** Every timed meeting of a week's picked sections. TBA meetings have none. */
+export function blocks(entries: Entry[], sections: TermSections): Block[] {
+  return entries.flatMap((entry) =>
+    picked(entry, sections).flatMap((section) =>
+      section.meetings.flatMap(({ days, time, startDate, endDate }) =>
+        time
+          ? [
+              {
+                code: entry.code,
+                color: entry.color,
+                section,
+                days,
+                ...time,
+                startDate,
+                endDate,
+              },
+            ]
+          : [],
+      ),
+    ),
+  );
+}
+
+/** Whether a block meets on just one date, like a single evening lab. */
+export const once = (block: Block) => block.startDate === block.endDate;
+
+/** Whether both blocks' date ranges hold a real date that falls on `day`. */
+function shareDate(a: Block, b: Block, day: number) {
+  const from = a.startDate > b.startDate ? a.startDate : b.startDate;
+  const to = a.endDate < b.endDate ? a.endDate : b.endDate;
+  return from <= to && addDays(from, (day - weekday(from) + 7) % 7) <= to;
+}
+
+/**
+ * Every pair of blocks that meet at the same time on a real date. Exact to the
+ * minute: a class ending at 10:20 fits one starting at 10:20. A first-half
+ * class and a second-half class on the same slot don't clash.
+ */
+export function clashes(all: Block[]): Clash[] {
+  const found: Clash[] = [];
+  for (const [i, a] of all.entries())
+    for (const b of all.slice(i + 1)) {
+      if (a.section.crn === b.section.crn) continue;
+      if (!(a.start < b.end && b.start < a.end)) continue;
+      for (const day of a.days)
+        if (b.days.includes(day) && shareDate(a, b, day))
+          found.push({
+            a,
+            b,
+            day,
+            start: Math.max(a.start, b.start),
+            end: Math.min(a.end, b.end),
+          });
+    }
+  return found;
+}
+
+/** Whether a course's picked section of `type` clashes with nothing. */
+export function fits(
+  entries: Entry[],
+  sections: TermSections,
+  code: string,
+  type: string,
+): boolean {
+  const mine = (block: Block) =>
+    block.code === code && block.section.type === type;
+  return !clashes(blocks(entries, sections)).some(
+    ({ a, b }) => mine(a) || mine(b),
+  );
+}
+
+/**
+ * A course's sections of one type, one row per time: sections that meet at
+ * exactly the same times share a row, in section order.
+ */
+export function rows(sections: Section[], type: string): Section[][] {
+  const slot = (s: Section) =>
+    JSON.stringify(s.meetings.map(({ days, time }) => [days, time]));
+  return [
+    ...Map.groupBy(
+      sections.filter((s) => s.type === type),
+      slot,
+    ).values(),
+  ];
+}
+
+/** Monday-first: Monday 0 … Sunday 6, so a week sorts the way it reads. */
+const weekOrder = (day: number) => (day + 6) % 7;
+
+/**
+ * The easiest fix for a clash: another section of either class that clashes
+ * with nothing. A lab or tutorial comes before a lecture (one class moves, not
+ * three, and its lab picks stay), then the earliest in the week. Only sections
+ * that keep every other pick and have a set time count, so the fix is one
+ * honest move. Undefined when nothing fits.
+ */
+export function easiest(
+  entries: Entry[],
+  sections: TermSections,
+  clash: Clash,
+): { code: string; section: Section } | undefined {
+  const candidates = [clash.a, clash.b].flatMap(({ code, section: now }) => {
+    const entry = entries.find((e) => e.code === code);
+    if (!entry) return [];
+    const picks = picked(entry, sections);
+    return rows(sections[code], now.type).flatMap((row) => {
+      if (row.some((s) => entry.crns.includes(s.crn))) return [];
+      const section = row.find((s) => canChoose(s, picks, sections[code]));
+      const first = section?.meetings.find((m) => m.time);
+      if (!section || !first?.time) return [];
+      const next = withChoice(entries, code, section, sections);
+      const kept = next.find((e) => e.code === code)?.crns.length;
+      if (kept !== entry.crns.length) return [];
+      if (!fits(next, sections, code, now.type)) return [];
+      return [
+        {
+          code,
+          section,
+          isLead: section.type === lead(sections[code]),
+          day: Math.min(...first.days.map(weekOrder)),
+          start: first.time.start,
+        },
+      ];
+    });
+  });
+  candidates.sort(
+    (x, y) =>
+      Number(x.isLead) - Number(y.isLead) || x.day - y.day || x.start - y.start,
+  );
+  const best = candidates[0];
+  return best && { code: best.code, section: best.section };
+}
+
+/** What to type into UVic's registration: each picked section's CRN, in order. */
+export function registration(entries: Entry[], sections: TermSections) {
+  return entries.flatMap((entry) =>
+    picked(entry, sections).map((section) => ({
+      code: entry.code,
+      type: section.type,
+      number: section.number,
+      crn: section.crn,
+    })),
+  );
+}
