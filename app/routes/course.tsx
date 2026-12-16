@@ -178,16 +178,12 @@ export function CoursePage({ code }: { code: string }) {
   ].filter((c) => c !== code);
 
   const add = (choice?: Section) => {
-    if (!all) return;
-    say(`Added ${displayCode(code)} to your week`);
+    if (!all) return; // the shared Live region says the add, and the remove
     if (stashed && !choice) return undo(stashed);
     setEntries(addCourse(week, code, all, choice));
     landed([code]);
   };
-  const drop = () => {
-    removeCourse(code);
-    say(`Removed ${displayCode(code)} from your week`);
-  };
+  const drop = () => removeCourse(code);
   const pick = (section: Section) => {
     if (!all) return;
     if (!entry) return add(section);
