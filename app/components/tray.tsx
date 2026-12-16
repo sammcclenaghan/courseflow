@@ -1,4 +1,4 @@
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { ARRIVE, go, LEAVE } from "./motion.ts";
 import "./tray.css";
@@ -27,6 +27,62 @@ type Props = {
   children: ComponentChildren;
 };
 
+/**
+ * New content in `content` (a new `view`) while `on`: a copy of the old leaves on top, blurring out, as the new blooms
+ * in, sliding from the right when `depth` grows and from the left when it shrinks. Its parent must be positioned; the
+ * copy takes .tray-out. Trays use it, and the desktop sidebar, so a panel moves the same on both.
+ */
+export function useSwap(
+  content: RefObject<HTMLElement | null>,
+  view: string | null,
+  depth: number,
+  on = true,
+) {
+  const last = useRef<{
+    on?: boolean;
+    view?: string | null;
+    depth?: number;
+    copy?: HTMLElement;
+  }>({});
+  useLayoutEffect(() => {
+    const was = last.current;
+    const c = content.current;
+    if (!c) return;
+    if (on && was.on && was.view !== view && was.copy) {
+      const old = was.copy;
+      const x = Math.sign(depth - (was.depth ?? 0)) * STEP;
+      old.inert = true;
+      old.classList.add("tray-out");
+      c.before(old);
+      go(
+        old,
+        { x: -x, opacity: 0, filter: "blur(8px)" },
+        { ...LEAVE, opacity: { duration: 0.12 }, filter: { duration: 0.12 } },
+      ).then(() => old.remove());
+      go(
+        c,
+        {
+          x: [x, 0],
+          opacity: [0, 1],
+          scale: [0.95, 1],
+          filter: ["blur(8px)", "blur(0px)"],
+        },
+        {
+          ...LEAVE,
+          opacity: { duration: 0.2, delay: 0.08 },
+          filter: { duration: 0.2, delay: 0.08 },
+        },
+      );
+    }
+    last.current = {
+      on,
+      view,
+      depth,
+      copy: c.cloneNode(true) as HTMLElement,
+    };
+  });
+}
+
 // Trays, after Family: one task each, rising over the screen rather than replacing it. Goes inside a positioned
 // full-screen parent. Rises and grows on the everyday spring, sinks and slides on the leaving one; a second tap
 // mid-sink turns it around from where it is. New content blooms in: from blur(8px) and scale .95, 80ms late, as the
@@ -45,12 +101,7 @@ export function Tray({
 }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
-  const last = useRef<{
-    open?: boolean;
-    view?: string | null;
-    depth?: number;
-    copy?: HTMLElement;
-  }>({});
+  const lastView = useRef<string | null>(null); // what it showed last render; none yet means nothing to sink
   const isOpen = useRef(open);
   const kept = useRef<ComponentChildren>(null);
   const sinking = useRef(false);
@@ -82,7 +133,7 @@ export function Tray({
       resize(false);
       go(p, { y: sinking.current ? 0 : [away, 0] }, ARRIVE);
       sinking.current = false;
-    } else if (last.current.view) {
+    } else if (lastView.current) {
       sinking.current = true;
       onHeight?.(0);
       go(p, { y: away }, LEAVE).then(() => {
@@ -106,43 +157,9 @@ export function Tray({
     return () => removeEventListener("keydown", onKey);
   }, [open, slim, onClose]);
 
-  // New content while open: a copy of the old leaves on top as the new arrives.
+  useSwap(content, view, depth, open);
   useLayoutEffect(() => {
-    const was = last.current;
-    const c = content.current;
-    if (!c) return;
-    if (open && was.open && was.view !== view && was.copy) {
-      const old = was.copy;
-      const x = Math.sign(depth - (was.depth ?? 0)) * STEP;
-      old.inert = true;
-      old.classList.add("tray-out");
-      c.before(old);
-      go(
-        old,
-        { x: -x, opacity: 0, filter: "blur(8px)" },
-        { ...LEAVE, opacity: { duration: 0.12 }, filter: { duration: 0.12 } },
-      ).then(() => old.remove());
-      go(
-        c,
-        {
-          x: [x, 0],
-          opacity: [0, 1],
-          scale: [0.95, 1],
-          filter: ["blur(8px)", "blur(0px)"],
-        },
-        {
-          ...LEAVE,
-          opacity: { duration: 0.2, delay: 0.08 },
-          filter: { duration: 0.2, delay: 0.08 },
-        },
-      );
-    }
-    last.current = {
-      open,
-      view,
-      depth,
-      copy: c.cloneNode(true) as HTMLElement,
-    };
+    lastView.current = view;
   });
 
   return (

@@ -9,7 +9,7 @@ ports it. Read TASTE.md before changing how anything looks or moves.
 | --- | --- |
 | `main.tsx` | Entry: fonts, tokens, `start()`, the router. |
 | `shell.tsx` / `shell.css` | The frame. Wide (≥1000px): sidebar (wordmark, search bar, panel) beside the week. Narrow: the phone week full screen, the search bar docked at the bottom, the panel in a tray above the dock. |
-| `routes/` | Panel content per route: `explore.tsx` (`/`), `search.tsx` (`/search`, results as you type), `course.tsx` (`/course/:code`, the course page and adding it), `list.tsx` (`/list/:id`, one of Explore's lists), `register.tsx` (`/register`: CRNs to copy, change or remove a course). |
+| `routes/` | Panel content per route: `explore.tsx` (`/`; also `usePlace`, which keeps Explore's and a list's scroll and focus for when you come back), `search.tsx` (`/search`, results as you type), `course.tsx` (`/course/:code`, the course page and adding it), `list.tsx` (`/list/:id`, one of Explore's lists), `register.tsx` (`/register`: CRNs to copy, change or remove a course). |
 | `search.ts` | Course search, pure and tested: `engine(index, extra?)` builds it, `search(engine, query, offered)` ranks codes (code prefix, then subject name, title, description; one typo forgiven). |
 | `week-flow.tsx` | The week's trays on the store: `tapBlock` (clash or class tray), `openClass`, the dip and Done, `removeCourse` (undone through `store.undoable`; the course page's Remove uses it too, and its Add back is that undo), `undo` (lands what comes back), `landed`/`left` (courses blooming onto and fading off the week), `missing` types, and `WeekTrays`/`WeekNotice` for the shell to place. |
 | `store.ts` | Signals: `term`, `terms`, `picks` (per term), `sections`, `query`; computed `entries`, `termSections`, `weekBlocks`, `weekClashes`; `setEntries()`, `loadTerm(code)`; `undoable()` and `notice` (the undo on offer); `failed`/`retry()` (data that didn't load); `saved` (storage works). Saved in localStorage under `courseflow:v1`, kept in step across tabs. |
@@ -20,7 +20,7 @@ ports it. Read TASTE.md before changing how anything looks or moves.
 | `format.ts` | `termName`, `DAYS`, `column`, `dayNames`, `time`/`half`/`span` ("2:30 – 3:20pm"). |
 | `dates.ts` | `YYYY-MM-DD` helpers. |
 | `base.css` | Tokens: ground, three inks, font, press curve. |
-| `components/` | The design system: `course-row`, `search-bar`, `week` (desktop, plus `COLORS`, `tint`, `weekEvents`, `land`), `phone-week`, `tray`, `tray-views` (`ClashView`, `ClassView`, `DipBar`), `bento` (Explore's grid), `motion.ts` (springs), and the shell's own: `empty-week` (first run, and "Try again"), `start-over` (the plan's footer under Explore), `live` (the aria-live region). |
+| `components/` | The design system: `course-row`, `search-bar`, `week` (desktop, plus `COLORS`, `tint`, `weekEvents`, `land`), `phone-week`, `tray` (and `useSwap`, the slide and bloom between panels, which the desktop sidebar uses too), `tray-views` (`ClashView`, `ClassView`, `DipBar`), `bento` (Explore's grid), `motion.ts` (springs), and the shell's own: `empty-week` (first run, and "Try again"), `start-over` (the plan's footer under Explore), `live` (the aria-live region). |
 
 ## Conventions
 

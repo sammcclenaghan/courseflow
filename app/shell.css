@@ -31,7 +31,8 @@
   overflow: hidden auto;
   padding: 20px;
 }
-.sidebar-panel {
+.sidebar-swap {
+  position: relative; /* holds the leaving copy of a panel (tray.tsx useSwap) */
   margin-top: 12px;
 }
 /* Takes focus only to catch it after a link it held is gone (shell.tsx); Tab moves on into it. */

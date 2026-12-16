@@ -7,7 +7,7 @@ import { Live } from "./components/live.tsx";
 import { PhoneWeek } from "./components/phone-week.tsx";
 import { SearchBar } from "./components/search-bar.tsx";
 import { StartOver } from "./components/start-over.tsx";
-import { Tray } from "./components/tray.tsx";
+import { Tray, useSwap } from "./components/tray.tsx";
 import { Week } from "./components/week.tsx";
 import { termName, todayColumn } from "./format.ts";
 import { CoursePage } from "./routes/course.tsx";
@@ -53,6 +53,16 @@ const termList = computed(() =>
 );
 
 const panelOpen = (path: string) => path !== "/";
+
+/** How deep a panel is, so going deeper slides left and coming back slides right: a course from a list is deepest. */
+const depthOf = (path: string) =>
+  path.startsWith("/course/")
+    ? opened.from.startsWith("/list/")
+      ? 3
+      : 2
+    : path.startsWith("/list/")
+      ? 2
+      : 1;
 
 // The one search field on screen (wide and phone never show at once), so an empty week can send you to it.
 const searchInput = createRef<HTMLInputElement>();
@@ -135,6 +145,8 @@ function Desktop() {
   remember(path);
   const panel = useRef<HTMLDivElement>(null);
   useCatchFocus(panel, path);
+  const depth = depthOf(path);
+  useSwap(panel, path, depth); // the same slide and bloom as the phone's tray
   return (
     <main class="planner">
       <aside class="sidebar" aria-label="Courses">
@@ -146,9 +158,11 @@ function Desktop() {
         <search>
           <Bar />
         </search>
-        <div class="sidebar-panel" ref={panel} tabIndex={-1}>
-          <Panel />
-          {exploring(path) && <StartOver />}
+        <div class="sidebar-swap">
+          <div class="sidebar-panel" ref={panel} tabIndex={-1}>
+            <Panel />
+            {exploring(path) && <StartOver />}
+          </div>
         </div>
       </aside>
       <section class="calendar" aria-labelledby="week-title">
@@ -173,12 +187,11 @@ function Phone() {
   const { path, route } = useLocation();
   const [cover, setCover] = useState(0);
   const open = panelOpen(path);
-  const course = path.startsWith("/course/");
   const panel = useRef<HTMLDivElement>(null);
   useCatchFocus(panel, path);
+  const course = path.startsWith("/course/");
   const list = path.startsWith("/list/");
   if (!flow.value) remember(path); // stepping away for a week tray isn't going home
-  const fromList = opened.from.startsWith("/list/");
 
   // One tray at a time: a week tray (a block tapped, Register's Change) rises alone, so the panel tray steps away
   // under it, and comes back where it was when the week tray closes, Done or not.
@@ -229,7 +242,7 @@ function Phone() {
       <Tray
         open={open}
         view={path}
-        depth={course ? (fromList ? 3 : 2) : list ? 2 : 1}
+        depth={depthOf(path)}
         back={
           course
             ? () => route(opened.from === "/" ? "/search" : opened.from)
