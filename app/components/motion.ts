@@ -45,3 +45,16 @@ export const glide = (s: Spring) =>
 
 /** What blocks, days and toggle thumbs move on, as a CSS transition. */
 export const MOVE = glide(ARRIVE);
+
+/** "600ms linear(…)" → its duration and its easing. */
+export const splitGlide = (value: string) => {
+  const at = value.indexOf(" ");
+  return at < 0 ? [value, "linear"] : [value.slice(0, at), value.slice(at + 1)];
+};
+
+/** A spring as el.animate() timing, instant under reduced motion: for what Motion can't run off the main thread. */
+export const timing = (s: Spring) => {
+  const [time, easing] = splitGlide(glide(s));
+  const ms = Number.parseFloat(time) * (time.endsWith("ms") ? 1 : 1000);
+  return { duration: ms, easing };
+};

@@ -39,7 +39,10 @@ ports it. Read TASTE.md before changing how anything looks or moves.
 - **Motion.** Use the named springs in `components/motion.ts`: `ARRIVE` (everyday, what arrives), `LEAVE` (what leaves
   or slides, no bounce), `DELIGHT` (a clash fixed, a course landing), `TURN` (a phone's page changing, about a quarter
   second). Animate with `go()` and CSS transitions with `glide()`/`MOVE`, which both honour reduced motion; add a
-  `prefers-reduced-motion` block for CSS transitions.
+  `prefers-reduced-motion` block for CSS transitions. Move things with transform and opacity only, so they run on the
+  compositor: give `go()` a whole `transform` string (Motion runs `x`, `y` and `scale` in JS on the main thread), and
+  move what's laid out with FLIP (measure once, `el.animate()` a translate with `timing()`), as the phone week's
+  blocks do. A tray's height is the one layout animation left: a CSS transition, so it retargets from where it is.
 - **Undo, not "are you sure?".** Wrap a change that loses work in `undoable("Week cleared", () => setEntries(…))`; the
   shell shows the Undo. Adds, removes and clashes are announced to screen readers for you (`announce.ts`).
 - **Focus** uses `var(--focus)` (base.css), the muted-ink ring; `.sr-only` hides text from sight but not from screen

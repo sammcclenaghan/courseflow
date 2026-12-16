@@ -35,6 +35,7 @@
   border-radius: 32px;
   background: var(--ground);
   transform: translateY(calc(100% + 64px)); /* clear of its own shadow */
+  transition: height var(--grow); /* tray.tsx turns it off for a change that shouldn't show */
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--ink) 4%, transparent),
     0 2px 8px rgb(0 0 0 / 0.08),

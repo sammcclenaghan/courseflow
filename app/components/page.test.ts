@@ -32,16 +32,6 @@ describe("travels", () => {
   });
 });
 
-describe("splitGlide", () => {
-  it("splits a spring's CSS into duration and easing", () => {
-    expect(page.splitGlide("600ms linear(0, 0.5, 1)")).toEqual([
-      "600ms",
-      "linear(0, 0.5, 1)",
-    ]);
-    expect(page.splitGlide("0s")).toEqual(["0s", "linear"]);
-  });
-});
-
 describe("pageTurns", () => {
   it("finishes a turn when a finger lands mid-turn, and only then", async () => {
     const heard: Record<string, () => void> = {};

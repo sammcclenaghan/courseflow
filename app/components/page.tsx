@@ -1,6 +1,6 @@
 import { type ComponentChildren, options, type RefObject } from "preact";
 import { useEffect } from "preact/hooks";
-import { glide, REDUCED, TURN } from "./motion.ts";
+import { glide, REDUCED, splitGlide, TURN } from "./motion.ts";
 import { TrayIcon } from "./tray.tsx";
 import "./page.css";
 
@@ -154,9 +154,3 @@ export function pageTurns(on: () => boolean) {
       });
     });
 }
-
-/** "600ms linear(…)" → its duration and its easing. */
-export const splitGlide = (value: string) => {
-  const at = value.indexOf(" ");
-  return at < 0 ? [value, "linear"] : [value.slice(0, at), value.slice(at + 1)];
-};

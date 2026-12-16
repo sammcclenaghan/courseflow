@@ -1,10 +1,16 @@
 import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
-import { ARRIVE, go, LEAVE } from "./motion.ts";
+import { ARRIVE, glide, go, LEAVE } from "./motion.ts";
 import "./tray.css";
 
 const INSET = 8; // px from the screen's edges
+const GROW = glide(ARRIVE); // the height's transition
 const STEP = 48; // how far content slides, in px: enough to say which way, short enough to stay a fade
+
+// Motion runs a whole `transform` on the compositor (Web Animations) but x, y and scale in JS on the main thread, where
+// a busy frame stalls them, so what moves here moves as one transform, always in the same functions so they blend.
+const slid = (x: number, scale: number) => `translateX(${x}px) scale(${scale})`;
+const lifted = (y: number) => `translateY(${y}px)`;
 
 /**
  * A tray is as tall as its content, up to 62% of the screen so the week keeps room above it, and never taller than the
@@ -64,15 +70,14 @@ export function useSwap(
       c.before(old);
       go(
         old,
-        { x: -x, opacity: 0, filter: "blur(8px)" },
+        { transform: slid(-x, 1), opacity: 0, filter: "blur(8px)" },
         { ...LEAVE, opacity: { duration: 0.12 }, filter: { duration: 0.12 } },
       ).then(() => old.remove());
       go(
         c,
         {
-          x: [x, 0],
+          transform: [slid(x, 0.95), slid(0, 1)],
           opacity: [0, 1],
-          scale: [0.95, 1],
           filter: ["blur(8px)", "blur(0px)"],
         },
         {
@@ -145,8 +150,9 @@ export function Tray({
       p.parentElement?.clientHeight ?? innerHeight,
       Number.parseFloat(s.bottom) + Number.parseFloat(s.marginTop),
     );
-    if (animated) go(p, { height: `${h}px` }, ARRIVE);
-    else p.style.height = `${h}px`;
+    // A CSS transition (tray.css), so it retargets from wherever it is, and an instant change is one too.
+    p.style.transition = animated ? "" : "none";
+    p.style.height = `${h}px`;
     onHeight?.(h + INSET);
   };
   refit.current = resize;
@@ -155,15 +161,19 @@ export function Tray({
   useLayoutEffect(() => {
     const p = panel.current;
     if (!p) return;
-    const away = p.offsetHeight + 64;
     if (open) {
-      resize(false);
-      go(p, { y: sinking.current ? 0 : [away, 0] }, ARRIVE);
+      resize(false); // first, so it rises from just out of sight at its new height, not its last one
+      const away = p.offsetHeight + 64;
+      go(
+        p,
+        { transform: sinking.current ? lifted(0) : [lifted(away), lifted(0)] },
+        ARRIVE,
+      );
       sinking.current = false;
     } else if (lastView.current) {
       sinking.current = true;
       onHeight?.(0);
-      go(p, { y: away }, LEAVE).then(() => {
+      go(p, { transform: lifted(p.offsetHeight + 64) }, LEAVE).then(() => {
         if (!isOpen.current) sinking.current = false;
       });
     }
@@ -216,7 +226,7 @@ export function Tray({
         aria-label={label}
         inert={!open}
         data-slim={!!slim}
-        style={{ "--inset": `${INSET}px` }}
+        style={{ "--inset": `${INSET}px`, "--grow": GROW }}
       >
         <div
           class="tray-scroll"
