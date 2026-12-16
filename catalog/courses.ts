@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { subject } from "./codes.ts";
 import { type Requisite, requisites } from "./requisites.ts";
 import { paragraphs } from "./text.ts";
 
@@ -13,6 +14,12 @@ export type Course = {
   corequisites: Requisite[];
   notes: string[];
 };
+
+/** public/data/courses/index.json: every course's [code, title], by code. */
+export type CourseIndex = [code: string, title: string][];
+
+/** public/data/courses/<subject>.json: a subject's courses, by code. */
+export type SubjectCourses = Record<string, Course>;
 
 type RawCourse = {
   __catalogCourseId: string;
@@ -58,9 +65,20 @@ const courses: Course[] = raw.courses
   }))
   .sort((a, b) => a.code.localeCompare(b.code));
 
-mkdirSync("public/data", { recursive: true });
-writeFileSync("public/data/courses.json", JSON.stringify(courses));
-console.log(`${courses.length} courses`);
+// Every course's details together are 3MB, too much to load before a search.
+// So the app loads a small index of codes and titles, and a course's details
+// with the rest of its subject's when it's opened.
+mkdirSync("public/data/courses", { recursive: true });
+const index: CourseIndex = courses.map(({ code, title }) => [code, title]);
+writeFileSync("public/data/courses/index.json", JSON.stringify(index));
+const bySubject = Map.groupBy(courses, (course) => subject(course.code));
+for (const [name, list] of bySubject) {
+  const details: SubjectCourses = Object.fromEntries(
+    list.map((course) => [course.code, course]),
+  );
+  writeFileSync(`public/data/courses/${name}.json`, JSON.stringify(details));
+}
+console.log(`${courses.length} courses in ${bySubject.size} subjects`);
 
 function units(credits: RawCourse["credits"]): string | null {
   switch (credits?.chosen) {
