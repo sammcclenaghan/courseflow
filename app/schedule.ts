@@ -55,10 +55,17 @@ export function add(
 ): Entry[] {
   if (entries.some((entry) => entry.code === code) || !sections.length)
     return entries;
-  let color = 0;
-  while (entries.some((entry) => entry.color === color)) color++;
   const crns = lowestSections(sections).map((section) => section.crn);
-  return [...entries, { code, crns, color }];
+  return [...entries, { code, crns, color: freeColor(entries) }];
+}
+
+/** `wanted` if no course in the week has it, else the lowest colour none has. */
+function freeColor(entries: Entry[], wanted = 0) {
+  const taken = (color: number) => entries.some((e) => e.color === color);
+  if (!taken(wanted)) return wanted;
+  let color = 0;
+  while (taken(color)) color++;
+  return color;
 }
 
 export const remove = (entries: Entry[], code: string) =>
@@ -259,4 +266,91 @@ export function registration(entries: Entry[], sections: TermSections) {
       crn: section.crn,
     })),
   );
+}
+
+/** Whether a week is free of clashes involving `code`. */
+const clear = (entries: Entry[], sections: TermSections, code: string) =>
+  !clashes(blocks(entries, sections)).some(
+    ({ a, b }) => a.code === code || b.code === code,
+  );
+
+/**
+ * A week with a course added on sections that fit it: the first lecture (in section order) whose link group can be
+ * filled, type by type, with sections that clash with nothing, each type's first that fits. When nothing fits,
+ * the lowest sections, as add() picks them. With a `choice`, that section stays and the rest are filled around it.
+ */
+export function addCourse(
+  entries: Entry[],
+  code: string,
+  sections: TermSections,
+  choice?: Section,
+): Entry[] {
+  const list = sections[code] ?? [];
+  if (entries.some((entry) => entry.code === code) || !list.length)
+    return entries;
+  const color = freeColor(entries);
+  const leading = lead(list);
+  const lectures = list.filter(
+    (s) =>
+      s.type === leading &&
+      (!choice ||
+        (choice.type === leading ? s === choice : goesWith(choice, s))),
+  );
+  const fill = (lecture: Section, fit: boolean) => {
+    const picks = choice && choice !== lecture ? [lecture, choice] : [lecture];
+    const week = () => [
+      ...entries,
+      { code, crns: picks.map((p) => p.crn), color },
+    ];
+    const types = new Set(
+      list.filter((s) => goesWith(s, lecture)).map((s) => s.type),
+    );
+    for (const type of types) {
+      if (picks.some((p) => p.type === type)) continue;
+      const options = list.filter(
+        (s) => s.type === type && goesWith(s, lecture),
+      );
+      const pick = fit
+        ? options.find((s) => {
+            picks.push(s);
+            const ok = clear(week(), sections, code);
+            picks.pop();
+            return ok;
+          })
+        : options[0];
+      if (!pick) return undefined;
+      picks.push(pick);
+    }
+    return !fit || clear(week(), sections, code) ? week() : undefined;
+  };
+  for (const lecture of lectures) {
+    const next = fill(lecture, true);
+    if (next) return next;
+  }
+  return (lectures[0] && fill(lectures[0], false)) || entries;
+}
+
+/**
+ * Whether picking `section` would put it in a clash: chosen in place of its type's pick if the course is in the
+ * week (as withChoice() would), or on its own if not.
+ */
+export function wouldClash(
+  entries: Entry[],
+  sections: TermSections,
+  code: string,
+  section: Section,
+): boolean {
+  const trial = entries.some((entry) => entry.code === code)
+    ? withChoice(entries, code, section, sections)
+    : [...entries, { code, crns: [section.crn], color: freeColor(entries) }];
+  return clashes(blocks(trial, sections)).some(
+    ({ a, b }) =>
+      a.section.crn === section.crn || b.section.crn === section.crn,
+  );
+}
+
+/** A removed course back in the week as it was, in its old colour if that's still free. */
+export function putBack(entries: Entry[], entry: Entry): Entry[] {
+  if (entries.some((e) => e.code === entry.code)) return entries;
+  return [...entries, { ...entry, color: freeColor(entries, entry.color) }];
 }

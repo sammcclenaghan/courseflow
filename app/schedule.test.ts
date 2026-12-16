@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Meeting, Section, TermSections } from "../catalog/terms.ts";
 import {
   add,
+  addCourse,
   blocks,
   clashes,
   type Entry,
@@ -9,10 +10,12 @@ import {
   fits,
   lowestSections,
   missingTypes,
+  putBack,
   registration,
   remove,
   rows,
   withChoice,
+  wouldClash,
 } from "./schedule.ts";
 
 const FALL = { startDate: "2026-09-09", endDate: "2026-12-07" };
@@ -266,5 +269,97 @@ describe("registration", () => {
       { code: "SENG265", type: "Lab", number: "B03", crn: "SENG265-B03" },
       { code: "STAT260", type: "Lecture", number: "A02", crn: "STAT260-A02" },
     ]);
+  });
+});
+
+describe("addCourse", () => {
+  const stat = [week[1]]; // STAT 260 A02: Tue Wed Fri 12:30 – 1:20pm
+  const crns = (entries: Entry[], code: string) =>
+    entries
+      .find((e) => e.code === code)
+      ?.crns.map((crn) => crn.split("-")[1])
+      .toSorted();
+
+  it("skips a lab that would clash for the first one that fits", () => {
+    // B03 (Tue) and B04 (Wed) meet with STAT 260 A02; B05 (Thu) is free.
+    expect(crns(addCourse(stat, "SENG265", sections), "SENG265")).toEqual([
+      "A01",
+      "B05",
+    ]);
+  });
+
+  it("tries the next lecture when the first can't fit", () => {
+    const seng = [{ code: "SENG265", crns: ids("SENG265", ["A01"]), color: 0 }];
+    // STAT 260 A01 meets with SENG 265's lecture; A02 doesn't.
+    expect(crns(addCourse(seng, "STAT260", sections), "STAT260")).toEqual([
+      "A02",
+    ]);
+  });
+
+  it("falls back to the lowest sections when nothing fits", () => {
+    const full = [
+      { code: "SENG265", crns: ids("SENG265", ["A01"]), color: 0 },
+      { code: "X", crns: ["X-A01"], color: 1 },
+    ];
+    const all = {
+      ...sections,
+      X: course("X", [section("A01", "Lecture", [at([2, 3, 5], 750, 800)])]),
+    };
+    const next = addCourse(full, "STAT260", all);
+    expect(crns(next, "STAT260")).toEqual(["A01"]);
+    expect(next.at(-1)?.color).toBe(2);
+  });
+
+  it("keeps a chosen section and fills in around it", () => {
+    expect(
+      crns(addCourse([], "SENG265", sections, sections.SENG265[3]), "SENG265"),
+    ).toEqual(["A01", "B05"]);
+  });
+
+  it("follows a chosen lab's link group to its lecture", () => {
+    const linked: TermSections = {
+      C: course("C", [
+        section("A01", "Lecture", [at([1], 510, 560)], "1"),
+        section("A02", "Lecture", [at([2], 510, 560)], "2"),
+        section("B01", "Lab", [at([3], 510, 560)], "1"),
+        section("B02", "Lab", [at([4], 510, 560)], "2"),
+      ]),
+    };
+    expect(crns(addCourse([], "C", linked, linked.C[3]), "C")).toEqual([
+      "A02",
+      "B02",
+    ]);
+    expect(crns(addCourse([], "C", linked), "C")).toEqual(["A01", "B01"]);
+  });
+
+  it("adds nothing twice, and nothing that isn't offered", () => {
+    expect(addCourse(week, "SENG265", sections)).toBe(week);
+    expect(addCourse(week, "NOPE100", sections)).toBe(week);
+  });
+});
+
+describe("wouldClash", () => {
+  const [a01, b03, b04, b05] = sections.SENG265;
+  it("checks a section against the week, in place of its type's pick", () => {
+    expect(wouldClash(week, sections, "SENG265", b03)).toBe(true);
+    expect(wouldClash(week, sections, "SENG265", b04)).toBe(true);
+    expect(wouldClash(week, sections, "SENG265", b05)).toBe(false);
+    expect(wouldClash(week, sections, "SENG265", a01)).toBe(false);
+  });
+  it("checks a course not in the week on its own", () => {
+    const stat = [week[1]];
+    expect(wouldClash(stat, sections, "SENG265", b03)).toBe(true);
+    expect(wouldClash(stat, sections, "SENG265", a01)).toBe(false);
+    expect(wouldClash([], sections, "SENG265", b03)).toBe(false);
+  });
+});
+
+describe("putBack", () => {
+  it("restores a removed course as it was, in its colour if free", () => {
+    const gone = remove(week, "SENG265");
+    expect(putBack(gone, week[0])).toEqual([week[1], week[0]]);
+    const taken = add(gone, "X", [section("A01", "Lecture")]);
+    expect(putBack(taken, week[0]).at(-1)).toEqual({ ...week[0], color: 2 });
+    expect(putBack(week, week[0])).toBe(week);
   });
 });
