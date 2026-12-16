@@ -222,6 +222,12 @@
 .dock[data-at="top"] .register-link {
   display: none;
 }
+/* On the page's ground there's nothing to frost. (Frosted, Chrome paints the field's blur for a frame over the course
+   heading as a page turn starts or ends.) */
+.dock[data-at="top"] :is(.search-field, .search-term) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 .dock[data-at="page"] {
   visibility: hidden;
 }
