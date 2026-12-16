@@ -187,7 +187,12 @@
   border-radius: 19px;
   white-space: nowrap;
   color: var(--ink-muted);
-  transition: color 200ms ease;
+  transition:
+    color 200ms ease,
+    scale 200ms var(--press-ease);
+}
+.search-segments button:active {
+  scale: 0.96;
 }
 .search-segments button[aria-checked="true"] {
   color: var(--ink);
@@ -222,7 +227,8 @@
     transition: none;
   }
   .search-term:has(.search-pill:active),
-  .search-field:has(.search-round:active) {
+  .search-field:has(.search-round:active),
+  .search-segments button:active {
     scale: none;
   }
   .search-example {

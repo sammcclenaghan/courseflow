@@ -389,7 +389,8 @@ export function WeekTrays() {
   );
 }
 
-const SHOW = { "--in": glide(ARRIVE), "--out": glide(LEAVE) };
+/** What shows and hides over the week (the notice, the dock) moves on: in on ARRIVE, out on LEAVE. */
+export const SHOW = { "--in": glide(ARRIVE), "--out": glide(LEAVE) };
 const UNDO_FOR = 10_000; // ms the floating undo stays, paused while the pointer or focus is on it; Register keeps it
 
 /**

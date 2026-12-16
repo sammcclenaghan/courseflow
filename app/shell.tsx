@@ -27,6 +27,7 @@ import {
 } from "./store.ts";
 import {
   flow,
+  SHOW,
   tapBlock,
   trayCover,
   trayKeep,
@@ -248,7 +249,12 @@ function Phone() {
       </Tray>
       <WeekNotice noUndo={path === "/register"} />
       {/* The dock steps aside while a week tray is open: one task at a time. */}
-      <div class="dock" data-hidden={!!flow.value} inert={!!flow.value}>
+      <div
+        class="dock"
+        data-hidden={!!flow.value}
+        inert={!!flow.value}
+        style={SHOW}
+      >
         <search>
           <Bar onFocus={() => path === "/" && route("/search")} />
         </search>

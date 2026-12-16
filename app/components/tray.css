@@ -323,6 +323,10 @@
   justify-content: center;
   padding-left: 24px;
   cursor: pointer;
+  transition: scale 200ms var(--press-ease);
+}
+.tray-bar-text:active {
+  scale: 0.98;
 }
 .tray-bar-text > * {
   overflow: hidden;
@@ -373,10 +377,12 @@
   .tray-fix,
   .tray-toggle::before,
   .tray-toggle button,
-  .tray-done {
+  .tray-done,
+  .tray-bar-text {
     transition: none;
   }
   :is(
+    .tray-bar-text,
     .tray-row,
     .tray-fix,
     .tray-done,

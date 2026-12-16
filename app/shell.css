@@ -86,9 +86,9 @@
   display: flex;
   gap: 8px;
   transition:
-    translate 300ms var(--press-ease),
-    opacity 150ms;
-}
+    translate var(--in),
+    opacity 200ms;
+} /* on the notice's springs (week-flow SHOW), moving with the tray it steps aside for */
 .dock > search {
   flex: 1;
   min-width: 0;
@@ -96,6 +96,9 @@
 .dock[data-hidden="true"] {
   translate: 0 calc(100% + var(--dock-bottom));
   opacity: 0;
+  transition:
+    translate var(--out),
+    opacity 150ms;
 }
 
 /* Register: a quiet pill, like the term's. On a wide screen it sits top right, level with the wordmark; on a phone,
