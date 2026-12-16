@@ -10,6 +10,7 @@ import { termName } from "../format.ts";
 import {
   addCourse,
   canChoose,
+  clashesOf,
   lead,
   missingTypes,
   picked,
@@ -173,11 +174,7 @@ export function CoursePage({ code }: { code: string }) {
   const types = [...new Set(list.map((s) => s.type))];
   const shown = type && types.includes(type) ? type : types[0];
   const clashing = [
-    ...new Set(
-      weekClashes.value.flatMap(({ a, b }) =>
-        a.code === code ? [b.code] : b.code === code ? [a.code] : [],
-      ),
-    ),
+    ...new Set(clashesOf(code, weekClashes.value).map((c) => c.other.code)),
   ].filter((c) => c !== code);
 
   const add = (choice?: Section) => {

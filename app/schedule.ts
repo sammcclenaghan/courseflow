@@ -201,6 +201,25 @@ export function clashes(all: Block[]): Clash[] {
   return found;
 }
 
+/**
+ * A course's clashes from `all`, once per pair of sections however many days they meet: `mine` is the course's
+ * block, `other` what it meets against. Register lists them so a clash never reaches UVic unseen.
+ */
+export function clashesOf(code: string, all: Clash[]) {
+  const seen = new Set<string>();
+  return all.flatMap((clash) =>
+    [
+      [clash.a, clash.b],
+      [clash.b, clash.a],
+    ].flatMap(([mine, other]) => {
+      const key = `${mine.section.crn} ${other.section.crn}`;
+      if (mine.code !== code || seen.has(key)) return [];
+      seen.add(key);
+      return [{ clash, mine, other }];
+    }),
+  );
+}
+
 /** Whether a course's picked section of `type` clashes with nothing. */
 export function fits(
   entries: Entry[],

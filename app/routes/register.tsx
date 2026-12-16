@@ -5,10 +5,11 @@ import type { Section } from "../../catalog/terms.ts";
 import { classLabel, when } from "../components/tray-views.tsx";
 import { tint } from "../components/week.tsx";
 import { termName } from "../format.ts";
-import { lead, onWeek, picked, registration } from "../schedule.ts";
-import { entries, notice, term, termSections } from "../store.ts";
+import { clashesOf, lead, onWeek, picked, registration } from "../schedule.ts";
+import { entries, notice, term, termSections, weekClashes } from "../store.ts";
 import {
   missing,
+  openClash,
   openClass,
   removeCourse,
   title,
@@ -155,6 +156,28 @@ export function Register() {
                     <span class="register-copy">{said(s.crn, "Copy")}</span>
                   </button>
                 ))}
+                {/* UVic refuses CRNs that clash, so a clash shows here, with the way to fix it. */}
+                {clashesOf(entry.code, weekClashes.value).map(
+                  ({ clash, mine, other }) => (
+                    <button
+                      key={`${mine.section.crn} ${other.section.crn}`}
+                      type="button"
+                      class="tray-row"
+                      onClick={() => openClash(clash, mine)}
+                    >
+                      <span class="tray-row-text">
+                        <b>
+                          {mine.section.type} {mine.section.number}
+                        </b>
+                        <span>
+                          Clashes with{" "}
+                          {classLabel(other.code, other.section.type)}
+                        </span>
+                      </span>
+                      <span class="register-copy">Fix</span>
+                    </button>
+                  ),
+                )}
                 {needs.map((m) => (
                   <button
                     key={m.type}

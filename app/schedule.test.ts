@@ -5,6 +5,7 @@ import {
   addCourse,
   blocks,
   clashes,
+  clashesOf,
   type Entry,
   easiest,
   fits,
@@ -104,6 +105,35 @@ describe("clashes", () => {
     ]);
   });
 
+  it("lists a course's clashes once per pair of sections", () => {
+    const thrice: TermSections = {
+      A100: course("A100", [
+        section("A01", "Lecture", [at([1, 3, 4], 600, 650)]),
+      ]),
+      B100: course("B100", [
+        section("A02", "Lecture", [at([1, 3, 4], 600, 650)]),
+      ]),
+      C100: course("C100", [section("A03", "Lecture", [at([2], 600, 650)])]),
+    };
+    const all = clashes(
+      blocks(
+        [
+          { code: "A100", crns: ["A100-A01"], color: 0 },
+          { code: "B100", crns: ["B100-A02"], color: 1 },
+          { code: "C100", crns: ["C100-A03"], color: 2 },
+        ],
+        thrice,
+      ),
+    );
+    expect(all).toHaveLength(3);
+    const ofB = clashesOf("B100", all);
+    expect(ofB.map(({ mine, other }) => [mine.code, other.code])).toEqual([
+      ["B100", "A100"],
+    ]);
+    expect(clashesOf("A100", all)[0].other.code).toBe("B100");
+    expect(clashesOf("C100", all)).toEqual([]);
+  });
+
   it("lets one class end as the next starts", () => {
     const touching: TermSections = {
       A100: course("A100", [section("A01", "Lecture", [at([1], 600, 620)])]),
@@ -161,9 +191,9 @@ describe("clashes", () => {
         section("A01", "Lecture", [{ days: [], time: null, ...FALL }]),
       ]),
     };
-    expect(blocks([{ code: "A100", crns: ["A01"], color: 0 }], online)).toEqual(
-      [],
-    );
+    expect(
+      blocks([{ code: "A100", crns: ["A100-A01"], color: 0 }], online),
+    ).toEqual([]);
   });
 });
 

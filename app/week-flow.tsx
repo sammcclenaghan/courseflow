@@ -21,7 +21,9 @@ import { land, leave, type WeekEvent } from "./components/week.tsx";
 import { loadIndex } from "./data.ts";
 import { column } from "./format.ts";
 import {
+  type Block,
   blocks,
+  type Clash,
   canChoose,
   clashes,
   type Entry,
@@ -146,6 +148,17 @@ export function tapBlock(e: WeekEvent) {
       : { kind: "class", code: e.code, type: e.section.type },
   );
 }
+
+/** A clash's tray, as if `b`, one of its two blocks, had been tapped: Register's Fix. */
+export const openClash = (c: Clash, b: Block) =>
+  open({
+    kind: "clash",
+    code: b.code,
+    type: b.section.type,
+    crn: b.section.crn,
+    day: column(c.day),
+    start: b.start,
+  });
 
 /** A course's class tray, showing its sections of `type`. */
 export const openClass = (code: string, type: string) =>
