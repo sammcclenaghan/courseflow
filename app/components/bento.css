@@ -1,0 +1,203 @@
+/* The Explore grid: two columns of 112px rows, 8px apart. Tiles are soft fills on the one surface, no shadows or
+   rings (nothing here floats); size and type make the hierarchy, like a magazine page. Content sits 14px in. A list is
+   a folder, its tab the one shape that says "a collection", so it never reads as a course. */
+
+.bento {
+  --l: 0.87; /* the week's course colours, for a course already in your week */
+  --chroma: 0.095;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 112px; /* a small tile: a code and three lines of name, 14px in */
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bento-cell {
+  display: flex;
+  min-width: 0;
+}
+.bento-cell.tall {
+  grid-row: span 2;
+}
+.bento-cell.feature {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+.bento-cell.wide {
+  grid-column: span 2;
+}
+
+.tile {
+  --fill: color-mix(in srgb, var(--ink) 4%, var(--ground));
+  --fill-hover: color-mix(in srgb, var(--ink) 7%, var(--ground));
+  box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--fill);
+  color: var(--ink);
+  text-decoration: none;
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    scale 200ms var(--press-ease);
+}
+.tile:hover {
+  background: var(--fill-hover);
+}
+.tile:active {
+  scale: 0.98;
+  transition-duration: 140ms, 20ms;
+}
+.small .tile:active {
+  scale: 0.96;
+}
+.tile:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.tile > * {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  text-wrap: pretty;
+}
+.tile-code {
+  flex: none;
+  font: 550 17px / 20px var(--font);
+}
+.feature .tile-code {
+  font:
+    550 28px / 32px var(--font); /* the cover line: the one big code on the page */
+  letter-spacing: -0.01em;
+}
+.tile-name,
+.tile-about {
+  flex: none;
+  font: 400 15px / 20px var(--font);
+  color: var(--ink-body);
+  -webkit-line-clamp: 3;
+}
+.feature .tile-name {
+  margin-top: 2px;
+  -webkit-line-clamp: 2;
+}
+.tile-about {
+  -webkit-line-clamp: 2;
+}
+.tile-blurb {
+  margin-top: 8px;
+  font: 400 15px / 20px var(--font);
+  color: var(--ink-muted);
+  -webkit-line-clamp: 4;
+}
+/* The cover's standfirst: bigger and in body ink, as a magazine sets the line under a headline. */
+.feature .tile-blurb {
+  font: 400 17px / 24px var(--font);
+  color: var(--ink-body);
+  -webkit-line-clamp: 3;
+}
+/* Why it's here: the list it's from, or that it's in your week. Sits on the tile's bottom edge. */
+.tile-why {
+  flex: none;
+  margin-top: auto;
+  padding-top: 8px;
+  font: 400 13px / 20px var(--font);
+  color: var(--ink-muted);
+}
+.small .course[data-mine="true"] .tile-name {
+  -webkit-line-clamp: 2;
+}
+.small .tile-why {
+  padding-top: 4px;
+}
+
+/* Already in your week: its week colour, the same fill, deep same-hue text and faint same-hue edge as its blocks. */
+.course[data-mine="true"] {
+  --fill: oklch(
+    calc(var(--l) + var(--dl)) calc(var(--chroma) * var(--c)) var(--h)
+  );
+  --fill-hover: oklch(
+    calc(var(--l) + var(--dl) - 0.03) calc(var(--chroma) * var(--c)) var(--h)
+  );
+  box-shadow: inset 0 0 0 1px oklch(0.32 calc(0.1 * var(--c)) var(--h) / 0.08);
+  color: oklch(0.32 calc(0.1 * var(--c)) var(--h));
+}
+.course[data-mine="true"] :is(.tile-name, .tile-blurb, .tile-why) {
+  color: oklch(0.4 calc(0.1 * var(--c)) var(--h));
+}
+
+/* The folder: a tab on top of a body, both the folder's fill. The tile itself stays clear, so the shape is the two. */
+.folder {
+  --fill: color-mix(in srgb, var(--ink) 6%, var(--ground));
+  --fill-hover: color-mix(in srgb, var(--ink) 9%, var(--ground));
+  padding-top: 26px; /* 14px inside the body, under the 12px of tab above it */
+  border-radius: 10px 16px 16px;
+  background: none;
+}
+.folder:hover {
+  background: none;
+}
+.folder::before,
+.folder::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  background: var(--fill);
+  transition: background-color 140ms ease;
+}
+.folder::before {
+  top: 0;
+  left: 0;
+  width: min(45%, 120px);
+  height: 26px;
+  border-radius: 10px 10px 0 0;
+}
+.folder::after {
+  inset: 12px 0 0;
+  border-radius: 0 16px 16px;
+}
+.folder:hover::before,
+.folder:hover::after {
+  background: var(--fill-hover);
+}
+.tile-title {
+  flex: none;
+  font: 550 17px / 20px var(--font);
+  -webkit-line-clamp: 2;
+}
+
+/* In a phone tray, a title level with the tray's ✕, so the grid starts clear of it. The sidebar needs none. */
+.explore-head {
+  margin: 0 0 16px;
+}
+.sidebar .explore-head {
+  display: none;
+}
+
+.bento-label {
+  margin: 28px 0 4px;
+  font: 400 13px / 20px var(--font);
+  color: var(--ink-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile,
+  .folder::before,
+  .folder::after {
+    transition: none;
+  }
+  .tile:active,
+  .small .tile:active {
+    scale: none;
+  }
+}

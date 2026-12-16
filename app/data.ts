@@ -3,6 +3,7 @@
 // sections when that term is shown, a subject's details when a course opens.
 import { subject } from "../catalog/codes.ts";
 import type { CourseIndex, SubjectCourses } from "../catalog/courses.ts";
+import type { Explore } from "../catalog/explore.ts";
 import type { TermSections } from "../catalog/terms.ts";
 
 const cache = new Map<string, Promise<unknown>>();
@@ -34,3 +35,6 @@ export const loadSections = (term: string) =>
 /** A course's description, units and requisites, or undefined if unknown. */
 export const loadCourse = async (code: string) =>
   (await json<SubjectCourses>(`/data/courses/${subject(code)}.json`))[code];
+
+/** The Explore home's lists for every term, with their courses' titles. About 10KB gzipped. */
+export const loadExplore = () => json<Explore>("/data/explore.json");
