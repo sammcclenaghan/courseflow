@@ -1,14 +1,16 @@
 // What a screen reader hears when the week changes: one short sentence for
-// each add, remove, clash and term switch, worked out from how the week stood
+// each add, remove, clash, missing lab or tutorial and term switch, worked out from how the week stood
 // before and after, so every flow gets it without announcing anything itself.
 import { displayCode } from "../catalog/codes.ts";
 import { termName } from "./format.ts";
 
-/** The week at one moment. `clashes` is null while the term's sections load. */
+/** The week at one moment. `clashes` and `missing` are null while the term's sections load. */
 export type Moment = {
   term: string;
   codes: string[];
   clashes: string[] | null;
+  /** What a course still needs, as said: "SOCI 100B needs a tutorial". */
+  missing: string[] | null;
 };
 
 const and = new Intl.ListFormat("en", { type: "conjunction" });
@@ -28,6 +30,10 @@ export function announce(was: Moment, now: Moment): string {
   const removed = was.codes.filter(not(now.codes));
   if (added.length) said.push(`Added ${list(added)}.`);
   if (removed.length) said.push(`Removed ${list(removed)}.`);
+  // A lab or tutorial dropped with its lecture, or a course added without one it can take.
+  if (was.missing && now.missing)
+    for (const need of now.missing.filter(not(was.missing)))
+      said.push(`${need}.`);
   if (was.clashes && now.clashes) {
     const fresh = now.clashes.filter(not(was.clashes));
     for (const clash of fresh) said.push(`${clash}.`);

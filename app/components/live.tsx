@@ -1,11 +1,13 @@
 import { effect } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
+import { displayCode } from "../../catalog/codes.ts";
 import { announce, type Moment } from "../announce.ts";
 import { entries, term, termSections, weekClashes } from "../store.ts";
+import { aType, missing } from "../week-flow.tsx";
 import { classLabel } from "./tray-views.tsx";
 
-// Tells screen readers what changed on the week (announce.ts): adds, removes, clashes, a new term. Rendered once by the
-// shell, so no flow has to announce anything itself.
+// Tells screen readers what changed on the week (announce.ts): adds, removes, clashes, a missing lab, a new term.
+// Rendered once by the shell, so no flow has to announce anything itself.
 export function Live() {
   const [text, setText] = useState("");
   useEffect(() => {
@@ -23,6 +25,11 @@ export function Live() {
                 ),
               ),
             ]
+          : null,
+        missing: termSections.value
+          ? missing.value.map(
+              (m) => `${displayCode(m.code)} needs ${aType(m.type)}`,
+            )
           : null,
       };
       if (was) {
