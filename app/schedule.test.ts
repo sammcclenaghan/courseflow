@@ -272,6 +272,20 @@ describe("rows", () => {
       ["B03"],
     ]);
   });
+
+  it("keeps sections that meet on different dates apart", () => {
+    // Alternate-week labs, like ECE 250's B01 and B02: each meeting is one date.
+    const on = (date: string) =>
+      at([2], 870, 1040, { startDate: date, endDate: date });
+    const labs = [
+      section("B01", "Lab", [on("2026-09-29"), on("2026-10-20")]),
+      section("B02", "Lab", [on("2026-10-06"), on("2026-10-27")]),
+    ];
+    expect(rows(labs, "Lab").map((r) => r.map((s) => s.number))).toEqual([
+      ["B01"],
+      ["B02"],
+    ]);
+  });
 });
 
 describe("withChoice", () => {

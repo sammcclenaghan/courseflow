@@ -243,11 +243,19 @@ export function fits(
 
 /**
  * A course's sections of one type, one row per time: sections that meet at
- * exactly the same times share a row, in section order.
+ * exactly the same times on the same dates share a row, in section order.
+ * Alternate-week labs meet on different dates, so each is its own choice.
  */
 export function rows(sections: Section[], type: string): Section[][] {
   const slot = (s: Section) =>
-    JSON.stringify(s.meetings.map(({ days, time }) => [days, time]));
+    JSON.stringify(
+      s.meetings.map(({ days, time, startDate, endDate }) => [
+        days,
+        time,
+        startDate,
+        endDate,
+      ]),
+    );
   return [
     ...Map.groupBy(
       sections.filter((s) => s.type === type),
