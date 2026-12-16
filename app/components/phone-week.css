@@ -1,0 +1,282 @@
+/* The week on a phone, B · Scroll (NOTES.md › Phone week): all five days at once, at least 8am to 8pm at 72px an hour,
+   scrolling. week.css's look in a fifth of the width. Days, hours and blocks are placed absolutely so they glide (--move)
+   when anything changes. Baseline polish on: press, same-hue edges, retina hairlines, tabular 420 type, top light. */
+
+.pw {
+  --l: 0.87;
+  --chroma: 0.095;
+  --gutter: 44px; /* "12pm" fits inside its hour with room to spare */
+  --lines: 4%;
+  --radius: 6px;
+  --gap: 2px; /* half the desktop's 4px: every pixel counts at 70px a day */
+  --line: color-mix(in srgb, var(--ink) var(--lines), var(--ground));
+  --day-line: color-mix(
+    in srgb,
+    var(--ink) calc(var(--lines) * 2),
+    var(--ground)
+  );
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--top, 44px);
+  font-family: var(--font);
+  transition: translate var(--move);
+}
+
+/* Only the week scrolls. Its day lines are drawn on the scroller, not in the grid: the scroller stays put while
+   Safari's bounce stretches its content, so the lines carry on past either end. One 1px gradient per day; in
+   background-position 100% is the width less the line's 1px, hence the + 1px. */
+.pw-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background-repeat: no-repeat;
+  background-size: 1px 100%;
+  background-position:
+    calc(var(--gutter) * 1 + (100% + 1px) * 0) 0,
+    calc(var(--gutter) * 0.8 + (100% + 1px) * 0.2) 0,
+    calc(var(--gutter) * 0.6 + (100% + 1px) * 0.4) 0,
+    calc(var(--gutter) * 0.4 + (100% + 1px) * 0.6) 0,
+    calc(var(--gutter) * 0.2 + (100% + 1px) * 0.8) 0;
+  background-image:
+    linear-gradient(var(--day-line), var(--day-line)),
+    linear-gradient(var(--day-line), var(--day-line)),
+    linear-gradient(var(--day-line), var(--day-line)),
+    linear-gradient(var(--day-line), var(--day-line)),
+    linear-gradient(var(--day-line), var(--day-line));
+}
+
+/* Day names hang on the same line as the codes in their column's blocks, and stick to the top. */
+.pw-names {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 32px;
+  margin-left: var(--gutter);
+  background: var(--ground);
+}
+.pw-names::before {
+  content: "";
+  position: absolute;
+  right: 100%;
+  width: var(--gutter);
+  height: 100%;
+  background: var(--ground);
+} /* hides hour labels scrolled under it */
+.pw-name {
+  position: absolute;
+  top: 0;
+  box-sizing: border-box;
+  left: calc(var(--x) * 1%);
+  width: 20%;
+  padding-left: calc(1px + var(--gap) + 4px);
+  font: 500 13px / 32px var(--font);
+  color: var(--ink-muted);
+}
+.pw-name.today {
+  font-weight: 600;
+  color: var(--ink);
+}
+/* A divider only when it separates something: a hairline under the names fades in once content scrolls under them. */
+.pw-names::after {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--gutter));
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--day-line);
+  opacity: 0;
+  transition: opacity 200ms;
+}
+.pw[data-scrolled] .pw-names::after {
+  opacity: 1;
+}
+
+/* The day runs off the bottom of the screen: one unlabelled hour past the last, and no room below. */
+.pw-grid {
+  position: relative;
+}
+
+/* Times are part of the grid: each hour line runs edge to edge through the time column, and its label sits inside
+   the hour below it, top left, inset like a block's code. */
+.pw-hour {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--at) * var(--hour));
+  border-top: 1px solid var(--line);
+  transition: top var(--move);
+}
+.pw-hour span {
+  position: absolute;
+  left: 8px;
+  top: 4px;
+  font: 420 12px / 16px var(--font);
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pw-days {
+  position: absolute;
+  z-index: 0;
+  inset: 0 0 0 var(--gutter);
+} /* stacked blocks stay under the day names */
+
+/* A block: week.css's fill and text, mixed in oklch, with a hairline ring in its own deeper hue (Lochie Axon) and a
+   whisper of white over its top (Marvin Schwaibold). Clashes stack like cards, after Notion Calendar: the first takes
+   the whole day; each later one sits on top, --step of the day further right, outlined in the ground so like colours
+   still part. The overlap speaks for itself, so no grey ring. */
+.pw-event {
+  all: unset;
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  container-type: size;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  padding-block: 4px;
+  border-radius: var(--radius);
+  --step: 0.38;
+  top: calc(var(--at) * var(--hour));
+  height: calc(var(--length) * var(--hour));
+  left: calc(
+    var(--x) *
+    1% +
+    1px +
+    var(--gap) +
+    var(--lane) *
+    var(--step) *
+    (20% - 1px - var(--gap))
+  );
+  width: calc(
+    (20% - 1px - var(--gap)) *
+    (1 - var(--lane) * var(--step)) -
+    var(--gap)
+  );
+  z-index: var(--lane);
+  background:
+    linear-gradient(oklch(1 0 0 / 0.14), oklch(1 0 0 / 0) 24px),
+    oklch(calc(var(--l) + var(--dl)) calc(var(--chroma) * var(--c)) var(--h));
+  --ring: inset 0 0 0 1px oklch(0.32 calc(0.1 * var(--c)) var(--h) / 0.12);
+  --light: inset 0 1px 0 oklch(1 0 0 / 0.35);
+  box-shadow: var(--ring), var(--light);
+  transition:
+    top var(--move),
+    height var(--move),
+    left var(--move),
+    width var(--move),
+    scale 200ms var(--press-ease);
+}
+.pw-event.over {
+  box-shadow:
+    var(--ring),
+    var(--light),
+    0 0 0 1.5px var(--ground);
+}
+.pw-event:active {
+  scale: 0.95;
+}
+.pw-event:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+/* Text on the lines, not the block, so the block can ask its own size. */
+.pw-event > * {
+  padding-inline: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pw-code {
+  flex: none;
+  font: 550 13px / 16px var(--font);
+  font-variant-numeric: tabular-nums;
+  color: oklch(0.32 calc(0.1 * var(--c)) var(--h));
+}
+.pw-type,
+.pw-time {
+  font: 420 12px / 16px var(--font);
+  font-variant-numeric: tabular-nums;
+  color: oklch(0.32 calc(0.1 * var(--c)) var(--h) / 0.78);
+}
+
+/* Narrow: 4px in, the code on two lines (subject over number), no time. Too short: the code alone. */
+@container (width < 100px) {
+  .pw-event > * {
+    padding-inline: 4px;
+  }
+  .pw-code > span {
+    display: block;
+  }
+  .pw-time {
+    display: none;
+  }
+}
+@container (width < 60px) or (height < 56px) {
+  .pw-type,
+  .pw-time {
+    display: none;
+  }
+}
+/* Two clashing in a 70px day: smaller, so the subject still reads. Thinner than that: colour alone. */
+@container (width < 60px) {
+  .pw-event > * {
+    padding-inline: 3px;
+    text-overflow: clip;
+  }
+  .pw-code {
+    font-size: 11px;
+    line-height: 14px;
+  }
+}
+@container (width < 36px) {
+  .pw-event > * {
+    padding-inline: 2px;
+  }
+  .pw-code {
+    font-size: 10px;
+    line-height: 12px;
+    letter-spacing: -0.01em;
+  }
+}
+@container (width < 24px) {
+  .pw-code {
+    display: none;
+  }
+}
+
+/* On a 2× or 3× screen, hour and day lines become half-pixel hairlines in black alpha, so the grid recedes and the
+   blocks lead (Marvin Schwaibold, Josh Puckett). 1× screens can't draw half a pixel, so they keep 1px. */
+@media (resolution >= 2dppx) {
+  .pw {
+    --line: rgb(17 17 17 / 0.08);
+    --day-line: rgb(17 17 17 / 0.12);
+  }
+  .pw-hour {
+    border-top-width: 0.5px;
+  }
+  .pw-names::after {
+    height: 0.5px;
+  }
+  .pw-scroll {
+    background-size: 0.5px 100%;
+    background-position:
+      calc(var(--gutter) * 1 + (100% + 0.5px) * 0) 0,
+      calc(var(--gutter) * 0.8 + (100% + 0.5px) * 0.2) 0,
+      calc(var(--gutter) * 0.6 + (100% + 0.5px) * 0.4) 0,
+      calc(var(--gutter) * 0.4 + (100% + 0.5px) * 0.6) 0,
+      calc(var(--gutter) * 0.2 + (100% + 0.5px) * 0.8) 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pw-event:active {
+    scale: none;
+  }
+}

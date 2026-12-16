@@ -1,0 +1,193 @@
+import type { ComponentChildren } from "preact";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
+import { ARRIVE, go, LEAVE } from "./motion.ts";
+import "./tray.css";
+
+const INSET = 8; // px from the screen's edges
+const STEP = 48; // how far content slides, in px: enough to say which way, short enough to stay a fade
+
+type Props = {
+  open: boolean;
+  /** A name for what the tray shows. When it changes, the content swaps with a slide and a bloom. */
+  view: string | null;
+  /** How deep `view` is: a deeper view comes in from the right, a shallower one from the left. */
+  depth?: number;
+  /** When set, the header button steps back (←) instead of closing (✕). */
+  back?: (() => void) | null;
+  /** The tray waits as a bar over an undimmed screen (the dip). */
+  slim?: boolean;
+  /** ✕, Escape and taps outside. */
+  onClose: () => void;
+  /** How many px from the bottom the tray covers, so the week can keep a class in sight above it. */
+  onHeight?: (px: number) => void;
+  /** Screen-reader name for the dialog. */
+  label?: string;
+  children: ComponentChildren;
+};
+
+// Trays, after Family: one task each, rising over the screen rather than replacing it. Goes inside a positioned
+// full-screen parent. Rises and grows on the everyday spring, sinks and slides on the leaving one; a second tap
+// mid-sink turns it around from where it is. New content blooms in: from blur(8px) and scale .95, 80ms late, as the
+// old blurs out (Josh Puckett's Bloom).
+export function Tray({
+  open,
+  view,
+  depth = 0,
+  back,
+  slim,
+  onClose,
+  onHeight,
+  label,
+  children,
+}: Props) {
+  const panel = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const last = useRef<{
+    open?: boolean;
+    view?: string | null;
+    depth?: number;
+    copy?: HTMLElement;
+  }>({});
+  const isOpen = useRef(open);
+  const kept = useRef<ComponentChildren>(null);
+  const sinking = useRef(false);
+  const refit = useRef<(animated: boolean) => void>(() => {});
+  isOpen.current = open;
+  if (open) kept.current = children; // while sinking, the tray keeps showing what it showed
+
+  // As tall as the content, up to 62% of the screen, so the week keeps room above it; past that the content scrolls.
+  const resize = (animated: boolean) => {
+    const p = panel.current;
+    const c = content.current;
+    if (!p || !c) return;
+    const h = Math.min(
+      c.offsetHeight,
+      (p.parentElement?.clientHeight ?? innerHeight) * 0.62,
+    );
+    if (animated) go(p, { height: `${h}px` }, ARRIVE);
+    else p.style.height = `${h}px`;
+    onHeight?.(h + INSET);
+  };
+  refit.current = resize;
+
+  // Rises from, and sinks to, just below the screen, clear of its own shadow.
+  useLayoutEffect(() => {
+    const p = panel.current;
+    if (!p) return;
+    const away = p.offsetHeight + 64;
+    if (open) {
+      resize(false);
+      go(p, { y: sinking.current ? 0 : [away, 0] }, ARRIVE);
+      sinking.current = false;
+    } else if (last.current.view) {
+      sinking.current = true;
+      onHeight?.(0);
+      go(p, { y: away }, LEAVE).then(() => {
+        if (!isOpen.current) sinking.current = false;
+      });
+    }
+  }, [open]);
+
+  useEffect(() => {
+    const c = content.current;
+    if (!c) return;
+    const ro = new ResizeObserver(() => isOpen.current && refit.current(true));
+    ro.observe(c);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!open || slim) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [open, slim, onClose]);
+
+  // New content while open: a copy of the old leaves on top as the new arrives.
+  useLayoutEffect(() => {
+    const was = last.current;
+    const c = content.current;
+    if (!c) return;
+    if (open && was.open && was.view !== view && was.copy) {
+      const old = was.copy;
+      const x = Math.sign(depth - (was.depth ?? 0)) * STEP;
+      old.inert = true;
+      old.classList.add("tray-out");
+      c.before(old);
+      go(
+        old,
+        { x: -x, opacity: 0, filter: "blur(8px)" },
+        { ...LEAVE, opacity: { duration: 0.12 }, filter: { duration: 0.12 } },
+      ).then(() => old.remove());
+      go(
+        c,
+        {
+          x: [x, 0],
+          opacity: [0, 1],
+          scale: [0.95, 1],
+          filter: ["blur(8px)", "blur(0px)"],
+        },
+        {
+          ...LEAVE,
+          opacity: { duration: 0.2, delay: 0.08 },
+          filter: { duration: 0.2, delay: 0.08 },
+        },
+      );
+    }
+    last.current = {
+      open,
+      view,
+      depth,
+      copy: c.cloneNode(true) as HTMLElement,
+    };
+  });
+
+  return (
+    <>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the scrim is a pointer shortcut; Escape and ✕ close too */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: as above */}
+      <div
+        class={`tray-scrim${open && !slim ? " open" : ""}`}
+        onClick={onClose}
+      />
+      <div
+        ref={panel}
+        class="tray"
+        role="dialog"
+        aria-modal={!slim}
+        aria-label={label}
+        inert={!open}
+        data-slim={!!slim}
+        style={{ "--inset": `${INSET}px` }}
+      >
+        <div class="tray-scroll">
+          <div ref={content} class="tray-in">
+            {kept.current}
+          </div>
+        </div>
+        <button
+          type="button"
+          class="tray-close"
+          data-back={!!back}
+          aria-label={back ? "Back" : "Close"}
+          onClick={back ?? onClose}
+        >
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path class="tray-x" d="M1.5 1.5l9 9m0-9l-9 9" />
+            <path class="tray-back" d="M10.5 6h-9m4-4.25L1.5 6l4 4.25" />
+          </svg>
+        </button>
+      </div>
+    </>
+  );
+}

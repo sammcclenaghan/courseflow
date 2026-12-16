@@ -13,17 +13,6 @@ export function weekday(date: string): number {
   return parse(date).getUTCDay();
 }
 
-/** The Monday of a date's week. */
-export function monday(date: string): string {
-  return addDays(date, -((weekday(date) + 6) % 7));
-}
-
-export function today(): string {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
 /** "2027-03-22" → "Mon, Mar 22". */
 export function formatDate(date: string): string {
   return parse(date).toLocaleDateString("en-CA", {

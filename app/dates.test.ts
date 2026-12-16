@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, formatDate, monday, weekday } from "./dates.ts";
+import { addDays, formatDate, weekday } from "./dates.ts";
 
 describe("dates", () => {
   it("adds days across months, years and daylight saving", () => {
@@ -8,11 +8,9 @@ describe("dates", () => {
     expect(addDays("2027-03-12", 7)).toBe("2027-03-19");
   });
 
-  it("finds a date's weekday and its week's Monday", () => {
+  it("finds a date's weekday", () => {
     expect(weekday("2027-03-22")).toBe(1);
-    expect(monday("2027-03-24")).toBe("2027-03-22");
-    expect(monday("2027-03-28")).toBe("2027-03-22");
-    expect(monday("2027-03-22")).toBe("2027-03-22");
+    expect(weekday("2027-03-28")).toBe(0);
   });
 
   it("formats a date", () => {

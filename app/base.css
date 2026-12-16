@@ -1,0 +1,38 @@
+/* The courseflow design system's tokens, from the labs (uvic-course-planner/base/src/base.css). Every value here was
+   decided together; a new one needs a reason. */
+
+:root {
+  --ground: #fcfcfc;
+  /* Text comes in three inks, all from one: titles, body text, muted text. */
+  --ink: #111; /* titles: what you scan for */
+  --ink-body: color-mix(
+    in srgb,
+    var(--ink) 80%,
+    var(--ground)
+  ); /* ≈ #404040: what you read */
+  --ink-muted: color-mix(
+    in srgb,
+    var(--ink) 58%,
+    var(--ground)
+  ); /* ≈ #747474: what supports, 4.5:1 */
+  --font:
+    "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica,
+    Arial, sans-serif;
+  /* A press: in fast, out on Marvin Schwaibold's release curve. */
+  --press-ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+html {
+  background: var(--ground);
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font);
+}
+/* iOS draws a grey flash on tap; the press states answer instead. */
+* {
+  -webkit-tap-highlight-color: transparent;
+}

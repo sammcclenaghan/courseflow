@@ -1,0 +1,65 @@
+/* The course row, tuned in the lab. No card: rows sit on the ground and a soft fill shows on hover.
+   Baseline polish: hovers fade on Lochie Axon's 140ms, a press shrinks to 0.98 (20ms in, 200ms out), and hovering the
+   list dims the other rows to half after a 0.3s wait (Lochie Axon, at Josh Puckett's 0.5). */
+
+.course-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-row {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  width: 100%;
+  padding: 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    scale 200ms var(--press-ease),
+    opacity 140ms ease var(--dim-wait, 0s);
+}
+.course-row:hover {
+  background: color-mix(in srgb, var(--ink) 4%, var(--ground));
+}
+.course-row:active {
+  scale: 0.98;
+  transition-duration: 140ms, 20ms, 140ms;
+}
+.course-row:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .course-list:hover .course-row:not(:hover) {
+    opacity: 0.5;
+    --dim-wait: 0.3s;
+  }
+}
+
+.course-code,
+.course-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.course-code {
+  font: 550 17px / 20px var(--font);
+  color: var(--ink);
+}
+.course-title {
+  font: 400 15px / 20px var(--font);
+  color: var(--ink-body);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .course-row {
+    transition: none;
+  }
+  .course-row:active {
+    scale: none;
+  }
+}
