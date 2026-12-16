@@ -18,7 +18,7 @@ type Props = {
   slim?: boolean;
   /** False when the rest of the screen stays in use, like the search tray under the docked field. */
   modal?: boolean;
-  /** ✕, Escape and taps outside. */
+  /** ✕, Escape and taps outside. A slim tray has neither ✕ nor scrim, so there it's only Escape. */
   onClose: () => void;
   /** How many px from the bottom the tray covers, so the week can keep a class in sight above it. */
   onHeight?: (px: number) => void;
@@ -151,11 +151,11 @@ export function Tray({
   }, []);
 
   useEffect(() => {
-    if (!open || slim) return;
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
-  }, [open, slim, onClose]);
+  }, [open, onClose]);
 
   useSwap(content, view, depth, open);
   useLayoutEffect(() => {

@@ -381,7 +381,8 @@ export function WeekTrays() {
         depth={f?.views.length ?? 0}
         slim={!!f?.dip}
         back={f && f.views.length > 1 ? back : null}
-        onClose={() => close(false)}
+        // Escape steps back one level: from the bar, the tray comes back up (as tapping a block does).
+        onClose={() => (f?.dip ? set({ dip: null }) : close(false))}
         onHeight={(px) => {
           trayCover.value = px;
         }}

@@ -88,6 +88,7 @@
   cursor: pointer;
   transition:
     opacity 150ms,
+    visibility 150ms,
     scale 200ms var(--press-ease);
 }
 /* ✕ and ← share the button and cross-fade, so the header doesn't jump. A slim tray has no header. */
@@ -100,7 +101,7 @@
 }
 .tray[data-slim="true"] .tray-close {
   opacity: 0;
-  pointer-events: none;
+  visibility: hidden; /* out of the tab order too: Escape steps back from the bar instead */
 }
 .tray-close::after {
   content: "";
