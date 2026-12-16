@@ -96,7 +96,7 @@
   scale: 0.94;
 }
 .tray-close:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: var(--focus);
   outline-offset: 2px;
 }
 
@@ -151,7 +151,7 @@
   background: color-mix(in srgb, var(--ink) 4%, var(--ground));
 }
 .tray-row:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: var(--focus);
   outline-offset: -2px;
 }
 .tray-row-text {
@@ -228,7 +228,7 @@
   background: color-mix(in srgb, var(--ink) 9%, var(--ground));
 }
 .tray-fix:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: var(--focus);
   outline-offset: 2px;
 }
 :is(.tray-row, .tray-fix):active {
@@ -280,7 +280,7 @@
   color: var(--ink);
 }
 .tray-toggle button:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: var(--focus);
   outline-offset: -2px;
 }
 
@@ -317,7 +317,7 @@
   color: var(--ink-body);
 }
 .tray-bar-text:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: var(--focus);
   outline-offset: -2px;
   border-radius: 32px;
 }
@@ -337,7 +337,7 @@
   transition: scale 200ms var(--press-ease);
 }
 .tray-done:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: var(--focus);
   outline-offset: 2px;
 }
 :is(.tray-done, .tray-toggle button):active {

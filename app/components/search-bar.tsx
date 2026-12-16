@@ -213,6 +213,7 @@ export function SearchBar({
           type="button"
           class="search-pill"
           ref={pill}
+          aria-label={`Term: ${terms[i]?.label ?? ""}`}
           aria-expanded={open}
           inert={open}
           onClick={show}

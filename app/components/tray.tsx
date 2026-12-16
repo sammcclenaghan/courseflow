@@ -16,6 +16,8 @@ type Props = {
   back?: (() => void) | null;
   /** The tray waits as a bar over an undimmed screen (the dip). */
   slim?: boolean;
+  /** False when the rest of the screen stays in use, like the search tray under the docked field. */
+  modal?: boolean;
   /** ✕, Escape and taps outside. */
   onClose: () => void;
   /** How many px from the bottom the tray covers, so the week can keep a class in sight above it. */
@@ -35,6 +37,7 @@ export function Tray({
   depth = 0,
   back,
   slim,
+  modal = true,
   onClose,
   onHeight,
   label,
@@ -154,7 +157,7 @@ export function Tray({
         ref={panel}
         class="tray"
         role="dialog"
-        aria-modal={!slim}
+        aria-modal={modal && !slim}
         aria-label={label}
         inert={!open}
         data-slim={!!slim}

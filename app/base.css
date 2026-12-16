@@ -20,6 +20,8 @@
     Arial, sans-serif;
   /* A press: in fast, out on Marvin Schwaibold's release curve. */
   --press-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  /* Keyboard focus: a ring in the muted ink, lighter than solid ink (which felt heavy) but still 4.5:1. */
+  --focus: 2px solid var(--ink-muted);
 }
 
 html {
@@ -35,4 +37,24 @@ body {
 /* iOS draws a grey flash on tap; the press states answer instead. */
 * {
   -webkit-tap-highlight-color: transparent;
+}
+
+:where(a, button, [tabindex]):focus-visible {
+  outline: var(--focus);
+  outline-offset: 2px;
+}
+
+/* Read by screen readers, not shown. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Older browsers don't know <search> yet. */
+search {
+  display: block;
 }
