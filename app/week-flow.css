@@ -83,6 +83,7 @@
     opacity 200ms;
 }
 .phone .notice {
+  z-index: 3; /* over a page */
   left: 50%;
   bottom: calc(var(--dock-bottom) + 52px);
 }

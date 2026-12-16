@@ -91,6 +91,24 @@ export function useSwap(
   });
 }
 
+/** ✕ and ← in one: the button's data-back shows one or the other, so they cross-fade (tray.css). */
+export const TrayIcon = () => (
+  <svg
+    width="12"
+    height="12"
+    viewBox="0 0 12 12"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path class="tray-x" d="M1.5 1.5l9 9m0-9l-9 9" />
+    <path class="tray-back" d="M10.5 6h-9m4-4.25L1.5 6l4 4.25" />
+  </svg>
+);
+
 // Trays, after Family: one task each, rising over the screen rather than replacing it. Goes inside a positioned
 // full-screen parent. Rises and grows on the everyday spring, sinks and slides on the leaving one; a second tap
 // mid-sink turns it around from where it is. New content blooms in: from blur(8px) and scale .95, 80ms late, as the
@@ -220,20 +238,7 @@ export function Tray({
           aria-label={back ? "Back" : "Close"}
           onClick={back ?? onClose}
         >
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 12 12"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.75"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path class="tray-x" d="M1.5 1.5l9 9m0-9l-9 9" />
-            <path class="tray-back" d="M10.5 6h-9m4-4.25L1.5 6l4 4.25" />
-          </svg>
+          <TrayIcon />
         </button>
       </div>
     </>

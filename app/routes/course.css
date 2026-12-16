@@ -35,7 +35,7 @@
   margin: 0;
 }
 
-/* Back to the results, only on a wide screen: a phone's tray has its own ←. */
+/* Back to the results, only on a wide screen: a phone's page has its own ← (page.css). */
 .course-back {
   display: inline-flex;
   align-items: center;
@@ -64,9 +64,6 @@
 .course-back:focus-visible {
   outline: var(--focus);
   outline-offset: -2px;
-}
-.tray .course-back {
-  display: none;
 }
 
 /* The one thing to do: an ink pill that morphs in place, to a soft one once the course is on the week. */
@@ -189,10 +186,6 @@
 .req-course:focus-visible {
   outline: var(--focus);
   outline-offset: -2px;
-}
-/* In a tray, they nest in its corners like the tray's own rows (32 − 10 = 22px). */
-.tray-body .req-course {
-  border-radius: 22px;
 }
 
 @media (prefers-reduced-motion: reduce) {

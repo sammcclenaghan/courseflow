@@ -1,14 +1,16 @@
 import { computed, signal } from "@preact/signals";
 import { createRef, type RefObject } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 import { Route, Router, useLocation } from "preact-iso";
 import { EmptyWeek } from "./components/empty-week.tsx";
 import { Live } from "./components/live.tsx";
+import { Page, pageTurns } from "./components/page.tsx";
 import { PhoneWeek } from "./components/phone-week.tsx";
 import { SearchBar } from "./components/search-bar.tsx";
 import { StartOver } from "./components/start-over.tsx";
-import { Tray, useSwap } from "./components/tray.tsx";
+import { useSwap } from "./components/tray.tsx";
 import { Week } from "./components/week.tsx";
+import { loadCourse } from "./data.ts";
 import { termName, todayColumn } from "./format.ts";
 import { CoursePage } from "./routes/course.tsx";
 import { Explore } from "./routes/explore.tsx";
@@ -36,14 +38,29 @@ import {
 } from "./week-flow.tsx";
 import "./shell.css";
 
-// The week is the canvas, always on screen; routes only change the panel beside or over it. A wide screen has the
-// sidebar (wordmark, search bar, panel) beside the week. A phone has the week full screen, a frosted search bar
-// docked at the bottom, and the panel in a tray that rises above the dock (see app/README.md).
+// The week is home; routes only change the panel beside or over it. A wide screen has the sidebar (wordmark, search
+// bar, panel) beside the week. A phone has the week full screen with a frosted search bar docked at the bottom, and
+// shows any other route as a full page over it, after Family (see app/README.md).
 const WIDE = matchMedia("(width >= 1000px)");
 const wide = signal(WIDE.matches);
 WIDE.addEventListener("change", () => {
   wide.value = WIDE.matches;
 });
+pageTurns(() => !wide.value); // a phone's pages crossfade; the sidebar keeps its own swap
+
+// A course's page draws whole on the tap when its subject is here, so fetch it as a course link is pressed (or a
+// mouse rests on it, or focus reaches it).
+const warm = (e: Event) => {
+  const href = (e.target as Element)
+    .closest?.("a[href^='/course/']")
+    ?.getAttribute("href");
+  if (href) loadCourse(decodeURIComponent(href.slice(8))).catch(() => {});
+};
+addEventListener("pointerdown", warm, { passive: true });
+addEventListener("pointerover", (e) => e.pointerType === "mouse" && warm(e), {
+  passive: true,
+});
+addEventListener("focusin", warm);
 
 // Until terms.json arrives, the saved term is the only one to show.
 const termList = computed(() =>
@@ -146,7 +163,7 @@ function Desktop() {
   const panel = useRef<HTMLDivElement>(null);
   useCatchFocus(panel, path);
   const depth = depthOf(path);
-  useSwap(panel, path, depth); // the same slide and bloom as the phone's tray
+  useSwap(panel, path, depth); // the same slide and bloom as the week's trays
   // One task at a time, as on a phone: while a week tray is open the sidebar under it rests, so nothing changes the
   // week behind a preview, and the week rests too unless the tray waits as a bar (then a block brings it back).
   const tray = flow.value;
@@ -192,16 +209,53 @@ function Desktop() {
 
 function Phone() {
   const { path, route } = useLocation();
-  const [cover, setCover] = useState(0);
   const open = panelOpen(path);
-  const panel = useRef<HTMLDivElement>(null);
-  useCatchFocus(panel, path);
+  const searching = path === "/search";
+  const body = useRef<HTMLDivElement>(null);
   const course = path.startsWith("/course/");
   const list = path.startsWith("/list/");
   if (!flow.value) remember(path); // stepping away for a week tray isn't going home
 
-  // One tray at a time: a week tray (a block tapped, Register's Change) rises alone, so the panel tray steps away
-  // under it, and comes back where it was when the week tray closes, Done or not.
+  // What had focus on the week when a page opened (the Register link), for ✕ to give it back. Read while rendering,
+  // before the page replaces the week.
+  const opener = useRef<Element | null>(null);
+  const was = useRef(path);
+  if (was.current === "/" && open) opener.current = document.activeElement;
+  was.current = path;
+
+  // Focus follows the page: onto the new page's heading, unless it's already in the page (a course's name, the row
+  // you came back to) or in the search field; back on the week, onto what opened the page.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const now = document.activeElement;
+    const page = body.current?.closest(".page");
+    if (page) {
+      if (
+        now === searchInput.current ||
+        (now !== body.current && page.contains(now))
+      )
+        return;
+      const head = page.querySelector<HTMLElement>("h1, h2, .tray-head");
+      if (head) head.tabIndex = -1;
+      (head ?? body.current)?.focus({ preventScroll: true });
+    } else if (!open && opener.current instanceof HTMLElement) {
+      const back = opener.current;
+      opener.current = null;
+      if (
+        back.isConnected &&
+        back !== searchInput.current &&
+        !back.closest("[inert]")
+      )
+        back.focus({ preventScroll: true });
+    }
+  }, [path]);
+
+  // One task at a time: a week tray (a block tapped, Register's Change) rises alone, so the page steps away under
+  // it, and comes back where it was when the week tray closes, Done or not.
   const away = useRef("/");
   const weekTray = !!flow.value;
   useEffect(() => {
@@ -214,15 +268,19 @@ function Phone() {
     }
   }, [weekTray]);
 
-  // iOS doesn't resize the page for the keyboard, so the dock rides on top of it by the height it takes.
+  // iOS doesn't resize the page for the keyboard, and may pan the screen to show a field: pages fill only what's left
+  // (--vv-top to --keyboard), and the dock rides on top of the keyboard.
   useEffect(() => {
     const vv = visualViewport;
     if (!vv) return;
-    const fit = () =>
-      document.documentElement.style.setProperty(
+    const root = document.documentElement.style;
+    const fit = () => {
+      root.setProperty("--vv-top", `${vv.offsetTop}px`);
+      root.setProperty(
         "--keyboard",
         `${Math.max(0, innerHeight - vv.height - vv.offsetTop)}px`,
       );
+    };
     vv.addEventListener("resize", fit);
     vv.addEventListener("scroll", fit);
     return () => {
@@ -231,6 +289,16 @@ function Phone() {
     };
   }, []);
 
+  const close = () => {
+    searchInput.current?.blur(); // the keyboard goes with the page
+    route("/");
+  };
+  const back = course
+    ? () => route(opened.from === "/" ? "/search" : opened.from)
+    : list
+      ? () => route("/search")
+      : null;
+
   return (
     <main class="phone">
       <h1 class="sr-only">courseflow</h1>
@@ -238,42 +306,38 @@ function Phone() {
       <div class="edge edge-top" aria-hidden="true" />
       <div class="edge edge-bottom" aria-hidden="true" />
       <PhoneWeek
-        inert={!!flow.value && !flow.value.dip}
+        inert={open || (!!flow.value && !flow.value.dip)}
         blocks={weekBlocks.value}
         clashes={weekClashes.value}
         today={todayColumn()}
         onTap={tapBlock}
         keep={trayKeep.value}
-        cover={flow.value ? trayCover.value : open ? cover : 0}
+        cover={flow.value ? trayCover.value : 0}
       />
       {!open && <EmptyWeek onFind={find} />}
-      <Tray
-        open={open}
-        view={path}
-        depth={depthOf(path)}
-        back={
-          course
-            ? () => route(opened.from === "/" ? "/search" : opened.from)
-            : list
-              ? () => route("/search")
-              : null
-        }
-        onClose={() => route("/")}
-        onHeight={setCover}
-        label="Courses"
-        modal={false}
-      >
-        <div class="tray-body" ref={panel} tabIndex={-1}>
+      {open && (
+        <Page
+          title={
+            searching ? (query.value.trim() ? "Results" : "Explore") : undefined
+          }
+          back={back}
+          onClose={close}
+          search={searching}
+          scrollKey={path}
+          bodyRef={body}
+        >
           <Panel />
-          {exploring(path) && <StartOver onClear={() => route("/")} />}
-        </div>
-      </Tray>
+          {exploring(path) && <StartOver onClear={close} />}
+        </Page>
+      )}
       <WeekNotice noUndo={path === "/register"} />
-      {/* The dock steps aside while a week tray is open: one task at a time. */}
+      {/* The dock: at the bottom over the week, the search page's field at its top, out of the way on other pages.
+          It steps aside while a week tray is open: one task at a time. */}
       <div
         class="dock"
+        data-at={!open ? "bottom" : searching ? "top" : "page"}
         data-hidden={!!flow.value}
-        inert={!!flow.value}
+        inert={!!flow.value || (open && !searching)}
         style={SHOW}
       >
         <search>

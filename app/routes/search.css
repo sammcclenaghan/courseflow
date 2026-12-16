@@ -15,12 +15,6 @@
   color: var(--ink-muted);
 }
 
-/* In a phone's tray the first line shares its row with the ✕, so its text stops short of it. */
-.tray .search-note,
-.tray .course-list li:first-child .course-row {
-  padding-right: 58px;
-}
-
 /* A soft pill, like the tray's fix: the next step, never a dead end. */
 .search-more {
   all: unset;

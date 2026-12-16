@@ -16,9 +16,9 @@ export function useExplore() {
   return data;
 }
 
-/** What a panel scrolls in: the desktop sidebar, or the phone tray. */
+/** What a panel scrolls in: the desktop sidebar, or the phone's page. */
 export const scroller = (el: Element | null) =>
-  el?.closest<HTMLElement>(".sidebar, .tray-scroll") ?? null;
+  el?.closest<HTMLElement>(".sidebar, .page-scroll") ?? null;
 
 // Where each panel was when one of its links was followed, by name, so coming back lands on the same spot.
 const places = new Map<string, { scroll: number; href: string | null }>();

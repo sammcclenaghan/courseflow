@@ -173,19 +173,6 @@
   -webkit-line-clamp: 2;
 }
 
-/* In a phone tray the grid sits 24px inside the tray's 32px corners, so tiles take 32 − 24 = 8px to nest. */
-.tray-body .bento {
-  --r: 8px;
-}
-
-/* In a phone tray, a title level with the tray's ✕, so the grid starts clear of it. The sidebar needs none. */
-.explore-head {
-  margin: 0 0 16px;
-}
-.sidebar .explore-head {
-  display: none;
-}
-
 .bento-label {
   margin: 28px 0 4px;
   font: 400 13px / 20px var(--font);

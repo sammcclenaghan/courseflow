@@ -36,7 +36,7 @@
   margin-top: 12px;
 }
 /* Takes focus only to catch it after a link it held is gone (shell.tsx); Tab moves on into it. */
-:is(.sidebar-panel, .tray-body):focus {
+.sidebar-panel:focus {
   outline: none;
 }
 .sidebar .course-list {
@@ -211,9 +211,32 @@
     inset 0 0 0 2px var(--ink-muted),
     var(--float);
 }
-/* The panel's tray rises above the dock, not over it. */
-.phone .tray {
-  --tray-bottom: calc(var(--dock-bottom) - 8px + 44px + 8px);
+/* On the search page the dock is its field, under the page's title (page.css), 10px in so the magnifier hangs on
+   the page's 24px text line. Register isn't part of searching. On the other pages it's out of the way. */
+.dock[data-at="top"] {
+  top: calc(var(--vv-top, 0px) + env(safe-area-inset-top, 0px) + 68px);
+  bottom: auto;
+  left: calc(10px + env(safe-area-inset-left, 0px));
+  right: calc(10px + env(safe-area-inset-right, 0px));
+}
+.dock[data-at="top"] .register-link {
+  display: none;
+}
+.dock[data-at="page"] {
+  visibility: hidden;
+}
+/* Between the week and the search page the field and the term pill travel, from the dock to the top and back
+   (page.tsx). The field changes width on the way, so its two looks cross-fade at their own size, never stretched. */
+.dock:not([data-at="page"]) .search-field {
+  view-transition-name: search-field;
+}
+.dock:not([data-at="page"]) .search-term {
+  view-transition-name: search-term;
+}
+::view-transition-old(search-field),
+::view-transition-new(search-field) {
+  inline-size: auto;
+  block-size: 100%;
 }
 
 /* Safari's status bar and toolbar take their colour from what sits fixed at the screen's edges (Josh Puckett,
@@ -261,9 +284,4 @@
 .edge-bottom::before {
   bottom: 5px;
   background: linear-gradient(transparent, var(--edge));
-}
-
-/* In a tray, lists bleed out of the 24px inset like the sidebar's, so row text hangs on the tray's text line. */
-.tray-body .course-list {
-  margin-inline: -14px;
 }

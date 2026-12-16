@@ -22,9 +22,6 @@ export function Bento({
 }) {
   return (
     <>
-      <h2 class="tray-head explore-head">
-        <b>Explore</b>
-      </h2>
       <ul class="bento" aria-label="Explore">
         {tiles.map((tile) => (
           <li

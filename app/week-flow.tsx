@@ -244,7 +244,7 @@ export function undo(u: Undo) {
       code && at(`.register-course[aria-label="${displayCode(code)}"] button`),
       !code && at(".start-over button"),
       back[0] && week()?.querySelector<HTMLElement>(`[data-code="${back[0]}"]`),
-      at(".sidebar-panel, .tray-body"),
+      at(".sidebar-panel, .page-body"),
     ]
       .find(
         (el): el is HTMLElement =>
