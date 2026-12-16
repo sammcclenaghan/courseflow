@@ -142,8 +142,42 @@
     0 2px 8px rgb(0 0 0 / 0.08),
     0 8px 24px rgb(0 0 0 / 0.06);
 }
+/* One task at a time: while you type or pick a term, Register steps out of the dock, so the field and the term
+   toggle get its whole width. Hidden, not just faded, so it's out of the way of taps and screen readers too. */
+.dock .register-link {
+  max-width: 120px;
+  overflow: hidden;
+  white-space: nowrap;
+  transition:
+    max-width var(--in),
+    padding var(--in),
+    margin var(--in),
+    opacity 200ms,
+    visibility 0s,
+    background-color 100ms,
+    scale 200ms var(--press-ease);
+}
+.dock:has(.search-field:focus-within, .search-bar[data-open]) .register-link {
+  max-width: 0;
+  padding-inline: 0;
+  margin-left: -8px; /* the gap */
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    max-width var(--out),
+    padding var(--out),
+    margin var(--out),
+    opacity 150ms,
+    visibility 0s 150ms;
+}
+/* At once for the term toggle, which measures its open width as it opens. */
+.dock:has(.search-bar[data-open]) .register-link {
+  transition: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .dock,
+  .dock .register-link,
+  .dock:has(.search-field:focus-within, .search-bar[data-open]) .register-link,
   .register-link {
     transition: none;
   }
