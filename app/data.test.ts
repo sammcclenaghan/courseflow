@@ -18,4 +18,18 @@ describe("peekCourse", () => {
     await expect(loadCourse("MATH100")).rejects.toThrow();
     expect(peekCourse("MATH100")).toBeUndefined();
   });
+
+  it("fetches a subject once however many of its courses are warmed", async () => {
+    const fetch = vi.fn(async (_path: string) => ({
+      ok: true,
+      json: async () => ({}),
+    }));
+    vi.stubGlobal("fetch", fetch);
+    await Promise.all(["PHYS110", "PHYS111", "PHYS120"].map(loadCourse));
+    await loadCourse("ASTR101");
+    expect(fetch.mock.calls.map(([path]) => path)).toEqual([
+      "/data/courses/PHYS.json",
+      "/data/courses/ASTR.json",
+    ]);
+  });
 });

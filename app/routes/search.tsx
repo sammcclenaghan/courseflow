@@ -8,7 +8,7 @@ import {
 } from "preact/hooks";
 import { useLocation } from "preact-iso";
 import { CourseRow } from "../components/course-row.tsx";
-import { loadIndex, loadSearch } from "../data.ts";
+import { loadCourse, loadIndex, loadSearch } from "../data.ts";
 import { type Engine, engine, search } from "../search.ts";
 import { query, termSections } from "../store.ts";
 import { Explore, scroller } from "./explore.tsx";
@@ -77,6 +77,13 @@ export function Search() {
   useEffect(() => {
     if (q) load();
   }, [q]);
+  // Once typing pauses, fetch the subjects of the first rows, so the course you tap draws whole on the tap.
+  useEffect(() => {
+    const later = setTimeout(() => {
+      for (const code of found.slice(0, 8)) loadCourse(code).catch(() => {});
+    }, 500);
+    return () => clearTimeout(later);
+  }, [found]);
   useEffect(() => setShown(PAGE), [q]);
 
   const rows = () => [
