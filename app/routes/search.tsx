@@ -68,7 +68,12 @@ export function Search() {
     [ready, q, sections],
   );
   const [shown, setShown] = useState(PAGE);
-  // Not until something's typed: Explore alone doesn't need the 1MB of search words.
+  // Opening search means typing is next: build the index once the page has turned (~0.3s), so the first letter never
+  // waits on the 1MB of search words. A letter typed sooner builds it at once.
+  useEffect(() => {
+    const later = setTimeout(load, 400);
+    return () => clearTimeout(later);
+  }, []);
   useEffect(() => {
     if (q) load();
   }, [q]);
