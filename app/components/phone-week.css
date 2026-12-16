@@ -128,7 +128,7 @@
 
 /* A block: week.css's fill and text, mixed in oklch, with a hairline ring in its own deeper hue (Lochie Axon) and a
    whisper of white over its top (Marvin Schwaibold). Clashes stack like cards, after Notion Calendar: the first takes
-   the whole day; each later one sits on top, --step of the day further right, outlined in the ground so like colours
+   the whole day; each later one sits on top, --shift further right, outlined in the ground so like colours
    still part. The overlap speaks for itself, so no grey ring. */
 .pw-event {
   all: unset;
@@ -141,23 +141,22 @@
   flex-direction: column;
   padding-block: 4px;
   border-radius: var(--radius);
-  --step: 0.38;
+  --col: calc(20% - 1px - var(--gap)); /* a day's width */
+  /* Each later card sits 38% of the day further right, closer when more overlap, so the top one keeps 44px: a
+     tap target, with room for its code. */
+  --shift: max(
+    0px,
+    min(
+      0.38 *
+      var(--col),
+      (var(--col) - var(--gap) - 44px) /
+      max(var(--lanes) - 1, 1)
+    )
+  );
   top: calc(var(--at) * var(--hour));
   height: calc(var(--length) * var(--hour));
-  left: calc(
-    var(--x) *
-    1% +
-    1px +
-    var(--gap) +
-    var(--lane) *
-    var(--step) *
-    (20% - 1px - var(--gap))
-  );
-  width: calc(
-    (20% - 1px - var(--gap)) *
-    (1 - var(--lane) * var(--step)) -
-    var(--gap)
-  );
+  left: calc(var(--x) * 1% + 1px + var(--gap) + var(--lane) * var(--shift));
+  width: calc(var(--col) - var(--lane) * var(--shift) - var(--gap));
   z-index: var(--lane);
   background:
     linear-gradient(oklch(1 0 0 / 0.14), oklch(1 0 0 / 0) 24px),

@@ -137,6 +137,7 @@ export function PhoneWeek({
                       "--length": (e.end - e.start) / 60,
                       "--x": e.day * 20,
                       "--lane": e.lane,
+                      "--lanes": e.lanes,
                       ...tint(e.color),
                     }}
                   >
