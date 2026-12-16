@@ -142,16 +142,12 @@
   padding-block: 4px;
   border-radius: var(--radius);
   --col: calc(20% - 1px - var(--gap)); /* a day's width */
-  /* Each later card sits 38% of the day further right, closer when more overlap, so the top one keeps 44px: a
-     tap target, with room for its code. */
-  --shift: max(
-    0px,
-    min(
-      0.38 *
-      var(--col),
-      (var(--col) - var(--gap) - 44px) /
-      max(var(--lanes) - 1, 1)
-    )
+  /* Each later card sits 38% of the day further right, at least 32px so the strip a card leaves shows a four-letter
+     subject at 10px; two in a narrow day split it evenly. */
+  --shift: min(
+    max(0.38 * var(--col), 32px),
+    (var(--col) - var(--gap)) /
+    var(--lanes)
   );
   top: calc(var(--at) * var(--hour));
   height: calc(var(--length) * var(--hour));
@@ -169,6 +165,18 @@
     width var(--move),
     scale 200ms var(--press-ease); /* where it is glides as a translate (phone-week.tsx) */
 }
+/* Three or more can't all read: closer, so the top one keeps 44px, a tap target with room for its code. */
+.pw-event.crowded {
+  --shift: max(
+    0px,
+    min(
+      0.38 *
+      var(--col),
+      (var(--col) - var(--gap) - 44px) /
+      (var(--lanes) - 1)
+    )
+  );
+}
 .pw-event.over {
   box-shadow:
     var(--ring),
@@ -183,12 +191,26 @@
   outline-offset: 1px;
 }
 
-/* Text on the lines, not the block, so the block can ask its own size. */
-.pw-event > * {
+/* Text on the lines, in its own container, so its width picks its size: the block's, or under a later card, only the
+   strip that shows (its code runs on under the card above). The block still asks its own height. */
+.pw-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  container-type: inline-size;
+}
+.pw-event.under .pw-text {
+  /* --shift, but in the block's own width (100%, which is the day's less the gap on the bottom card) */
+  width: min(max(0.38 * (100% + var(--gap)), 32px), 100% / var(--lanes));
+}
+.pw-text > * {
   padding-inline: 8px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+.pw-event.under .pw-text > * {
+  overflow: visible;
 }
 .pw-code {
   flex: none;
@@ -205,7 +227,7 @@
 
 /* Narrow: 4px in, the code on two lines (subject over number), no time. Too short: the code alone. */
 @container (width < 100px) {
-  .pw-event > * {
+  .pw-text > * {
     padding-inline: 4px;
   }
   .pw-code > span {
@@ -215,7 +237,13 @@
     display: none;
   }
 }
-@container (width < 60px) or (height < 56px) {
+@container (width < 60px) {
+  .pw-type,
+  .pw-time {
+    display: none;
+  }
+}
+@container (height < 56px) {
   .pw-type,
   .pw-time {
     display: none;
@@ -223,7 +251,7 @@
 }
 /* Two clashing in a 70px day: smaller, so the subject still reads. Thinner than that: colour alone. */
 @container (width < 60px) {
-  .pw-event > * {
+  .pw-text > * {
     padding-inline: 3px;
     text-overflow: clip;
   }
@@ -233,8 +261,8 @@
   }
 }
 @container (width < 36px) {
-  .pw-event > * {
-    padding-inline: 2px;
+  .pw-text > * {
+    padding-inline: 2px 0; /* every px to the code: MATH is 29px */
   }
   .pw-code {
     font-size: 10px;

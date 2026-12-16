@@ -40,6 +40,16 @@ export function reveal(
   return top;
 }
 
+/** Whether a later-laned class lies over the top of `e`, where its code is, so only a strip of `e` shows there. */
+export const covered = (e: WeekEvent, events: WeekEvent[]) =>
+  events.some(
+    (o) =>
+      o.day === e.day &&
+      o.lane > e.lane &&
+      o.start < e.start + 30 && // its code's two lines
+      o.end > e.start,
+  );
+
 // The week on a phone, B · Scroll: Monday to Friday at once, at least 8am to 8pm, scrolling, with one unlabelled
 // hour past the last so the day runs off the screen. Opens on the first class. Clashing blocks layer like cards.
 export function PhoneWeek({
@@ -191,7 +201,7 @@ export function PhoneWeek({
                   <button
                     key={e.key}
                     type="button"
-                    class={`pw-event${e.lane ? " over" : ""}`}
+                    class={`pw-event${e.lane ? " over" : ""}${covered(e, events) ? " under" : ""}${e.lanes > 2 ? " crowded" : ""}`}
                     data-key={e.key}
                     data-code={e.code}
                     onClick={() => onTap(e)}
@@ -205,11 +215,13 @@ export function PhoneWeek({
                       ...tint(e.color),
                     }}
                   >
-                    <b class="pw-code">
-                      <span>{subject}</span> <span>{number}</span>
-                    </b>
-                    <span class="pw-type">{e.section.type}</span>
-                    <span class="pw-time">{span(e.start, e.end)}</span>
+                    <span class="pw-text">
+                      <b class="pw-code">
+                        <span>{subject}</span> <span>{number}</span>
+                      </b>
+                      <span class="pw-type">{e.section.type}</span>
+                      <span class="pw-time">{span(e.start, e.end)}</span>
+                    </span>
                   </button>
                 );
               })}
