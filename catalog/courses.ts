@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { subject } from "./codes.ts";
 import { type Requisite, requisites } from "./requisites.ts";
 import { paragraphs } from "./text.ts";
@@ -77,6 +77,7 @@ const courses: Course[] = raw.courses
       ]),
     ],
   }))
+  .concat(uncatalogued())
   .sort((a, b) => a.code.localeCompare(b.code));
 
 // Every course's details together are 3MB, too much to load before a search.
@@ -123,4 +124,31 @@ function units(credits: RawCourse["credits"]): string | null {
     default:
       return null;
   }
+}
+
+/**
+ * Courses with sections but no calendar entry (a few graduate projects, like SPAN699), so they can still be found and
+ * added. Their title comes from the sections, and a note says why there's nothing else.
+ */
+function uncatalogued(): Course[] {
+  const titles = new Map<string, string>();
+  for (const file of readdirSync("data/raw"))
+    if (/^sections-\d{6}\.json$/.test(file))
+      for (const row of JSON.parse(readFileSync(`data/raw/${file}`, "utf8"))
+        .rows as { subjectCourse: string; courseTitle: string }[])
+        if (!codes.has(row.subjectCourse))
+          titles.set(row.subjectCourse, row.courseTitle.trim());
+  return [...titles].map(([code, title]) => ({
+    code,
+    title,
+    description: [],
+    units: null,
+    hours: null,
+    prerequisites: [],
+    preOrCorequisites: [],
+    corequisites: [],
+    notes: [
+      "This course isn't in UVic's course calendar, so its description and requirements aren't shown here. Ask the department.",
+    ],
+  }));
 }
