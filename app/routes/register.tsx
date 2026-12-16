@@ -41,6 +41,12 @@ export function Register() {
     copied?.id !== id ? text : copied.ok ? "Copied" : "Couldn't copy";
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
+  // Remove takes away the button pressed, so focus moves to the Undo that takes its place.
+  const undoButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (u && document.activeElement === document.body)
+      undoButton.current?.focus();
+  }, [u]);
 
   const copy = async (text: string, id: string) => {
     clearTimeout(timer.current);
@@ -66,7 +72,12 @@ export function Register() {
       <span>
         Removed <b>{displayCode(u.entry.code)}</b>
       </span>
-      <button type="button" class="register-small" onClick={() => undo(n)}>
+      <button
+        ref={undoButton}
+        type="button"
+        class="register-small"
+        onClick={() => undo(n)}
+      >
         Undo
       </button>
     </div>

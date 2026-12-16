@@ -202,7 +202,27 @@ export function left(codes: string[]) {
 export function undo(u: Undo) {
   const had = new Set(entries.peek().map((e) => e.code));
   u.undo();
-  landed(entries.peek().flatMap((e) => (had.has(e.code) ? [] : [e.code])));
+  const back = entries.peek().flatMap((e) => (had.has(e.code) ? [] : [e.code]));
+  landed(back);
+  // The Undo pressed is often gone now (the pill hides, Register's row goes), so focus goes to what came back:
+  // Register's row for it, Start over, the course on the week, else the panel.
+  requestAnimationFrame(() => {
+    const now = document.activeElement;
+    if (now && now !== document.body && !now.closest("[inert]")) return;
+    const code = u.removed?.entry.code;
+    const at = (sel: string) => document.querySelector<HTMLElement>(sel);
+    [
+      code && at(`.register-course[aria-label="${displayCode(code)}"] button`),
+      !code && at(".start-over button"),
+      back[0] && week()?.querySelector<HTMLElement>(`[data-code="${back[0]}"]`),
+      at(".sidebar-panel, .tray-body"),
+    ]
+      .find(
+        (el): el is HTMLElement =>
+          el instanceof HTMLElement && !el.closest("[inert]"),
+      )
+      ?.focus({ preventScroll: true });
+  });
 }
 
 /** Takes a course out of the week, with the undo on offer (store.undoable): the pill, and Register in its place. */
@@ -429,7 +449,8 @@ export function WeekNotice({ noUndo }: { noUndo?: boolean }) {
   useEffect(() => {
     wait();
     // What was pressed is often gone (Start over hides once the week is empty), so focus comes here, not to the top.
-    if (u && document.activeElement === document.body)
+    // Where the page offers the undo itself (Register), it takes focus there instead.
+    if (u && !noUndo && document.activeElement === document.body)
       el.current?.querySelector("button")?.focus();
     return hold;
   }, [u]);
