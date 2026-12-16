@@ -24,6 +24,12 @@ export const DELIGHT: Spring = {
   bounce: 0.3,
 };
 
+/**
+ * A page turning on a phone (page.tsx), after Family: about a quarter second, old page out, new in, the picked course
+ * moving with them. Shorter than the rest because the whole screen changes, and no bounce: nothing should overshoot.
+ */
+export const TURN: Spring = { type: "spring", visualDuration: 0.2, bounce: 0 };
+
 export const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** animate(), instant under reduced motion. */

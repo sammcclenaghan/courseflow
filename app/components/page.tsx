@@ -1,6 +1,6 @@
 import { type ComponentChildren, options, type RefObject } from "preact";
 import { useEffect } from "preact/hooks";
-import { ARRIVE, glide, LEAVE, REDUCED } from "./motion.ts";
+import { glide, REDUCED, TURN } from "./motion.ts";
 import { TrayIcon } from "./tray.tsx";
 import "./page.css";
 
@@ -120,13 +120,10 @@ function share(row: HTMLElement | null, named: HTMLElement[]) {
  * the page just changes. Hooks Preact's render queue, so call it once.
  */
 export function pageTurns(on: () => boolean) {
-  const [arriveTime, arriveEase] = splitGlide(glide(ARRIVE));
-  const [leaveTime, leaveEase] = splitGlide(glide(LEAVE));
+  const [time, ease] = splitGlide(glide(TURN));
   const root = document.documentElement.style;
-  root.setProperty("--turn-move", arriveTime);
-  root.setProperty("--turn-move-ease", arriveEase);
-  root.setProperty("--turn-fade", leaveTime);
-  root.setProperty("--turn-fade-ease", leaveEase);
+  root.setProperty("--turn", time);
+  root.setProperty("--turn-ease", ease);
 
   let drawn = location.pathname;
   options.debounceRendering = (render) =>

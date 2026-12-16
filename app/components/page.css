@@ -80,22 +80,28 @@
   display: none;
 }
 
-/* Turning a page (page.tsx pageTurns): the old fades out as the new fades in on the leaving spring, and what travels
-   (the docked field, a course's code and title) moves on the everyday one. */
-::view-transition-group(*) {
-  animation-duration: var(--turn-move);
-  animation-timing-function: var(--turn-move-ease);
-}
+/* Turning a page (page.tsx pageTurns): everything on the one short spring, the old page fading out as the new fades
+   in while what travels (the docked field, a course's code and title) moves. */
+::view-transition-group(*),
 ::view-transition-old(*),
 ::view-transition-new(*) {
-  animation-duration: var(--turn-fade);
-  animation-timing-function: var(--turn-fade-ease);
+  animation-duration: var(--turn);
+  animation-timing-function: var(--turn-ease);
 }
 .page .course h1 b {
   view-transition-name: course-code;
 }
 .page .course h1 span {
   view-transition-name: course-title;
+}
+/* A row's line and the heading's are the same type at different widths: cross-fade them at their own size, so the
+   text never stretches on the way. */
+::view-transition-old(course-code),
+::view-transition-new(course-code),
+::view-transition-old(course-title),
+::view-transition-new(course-title) {
+  inline-size: auto;
+  block-size: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
