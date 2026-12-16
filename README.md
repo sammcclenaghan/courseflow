@@ -16,8 +16,10 @@ Fourth iteration of the project: it started as a Go CLI scraper, grew into a Go 
 
 ## Layout
 
-- `catalog/`: Node scripts that fetch UVic's data and build `public/data/courses.json` and `public/data/terms/<term>.json`. `catalog/types.ts` describes their shapes.
-- `app/`: the Preact app.
+- `catalog/`: Node scripts that fetch UVic's data into `data/raw` and build `public/data`: `courses/index.json` (every
+  course's code and title, for search), `courses/<subject>.json` (details), `terms/<term>.json` (sections) and
+  `terms.json`. Both folders are gitignored.
+- `app/`: the Preact app; see [app/README.md](app/README.md).
 - `worker/`: the Hono API.
 
 ## Development
@@ -26,9 +28,10 @@ In this project, we use [nub](https://github.com/nubjs/nub?og), and no that's no
 
 ```bash
 nub ci
-nub run catalog:fetch courses        # into data/raw/courses.json
+nub run catalog:fetch courses          # into data/raw/courses.json
 nub run catalog:fetch sections 202609  # into data/raw/sections-202609.json
-nub run catalog:build                # data/raw → public/data/terms
+nub run catalog:courses                # data/raw → public/data/courses
+nub run catalog:terms                  # data/raw → public/data/terms
 nub run dev
 ```
 
