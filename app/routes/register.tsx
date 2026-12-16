@@ -1,6 +1,5 @@
 import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { useLocation } from "preact-iso";
 import { displayCode } from "../../catalog/codes.ts";
 import type { Section } from "../../catalog/terms.ts";
 import { classLabel, when } from "../components/tray-views.tsx";
@@ -23,7 +22,6 @@ function detail(section: Section) {
 // "/register": every picked section's CRN, ready for UVic's registration, one course at a time. Also where a course
 // is changed or removed when it has nothing on the week to tap (online, TBA).
 export function Register() {
-  const { route } = useLocation();
   const ts = termSections.value;
   const list = entries.value;
   const n = notice.value;
@@ -48,12 +46,9 @@ export function Register() {
     timer.current = setTimeout(() => setCopied(null), 2000);
   };
 
-  // On a phone the class tray rises from the week, so this panel steps away first; on a wide screen it floats over
-  // the sidebar and this panel waits under it.
-  const change = (code: string, type: string) => {
-    if (!matchMedia("(width >= 1000px)").matches) route("/");
-    openClass(code, type);
-  };
+  // The class tray floats over the sidebar on a wide screen, with this panel under it; on a phone the shell steps
+  // this panel away while it's up and brings it back after.
+  const change = openClass;
 
   const regs = ts ? registration(list, ts) : [];
   const all = regs

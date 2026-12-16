@@ -176,8 +176,22 @@ function Phone() {
   const panel = useRef<HTMLDivElement>(null);
   useCatchFocus(panel, path);
   const list = path.startsWith("/list/");
-  remember(path);
+  if (!flow.value) remember(path); // stepping away for a week tray isn't going home
   const fromList = opened.from.startsWith("/list/");
+
+  // One tray at a time: a week tray (a block tapped, Register's Change) rises alone, so the panel tray steps away
+  // under it, and comes back where it was when the week tray closes, Done or not.
+  const away = useRef("/");
+  const weekTray = !!flow.value;
+  useEffect(() => {
+    if (weekTray && path !== "/") {
+      away.current = path;
+      route("/", true);
+    } else if (!weekTray && away.current !== "/") {
+      route(away.current, true);
+      away.current = "/";
+    }
+  }, [weekTray]);
 
   // iOS doesn't resize the page for the keyboard, so the dock rides on top of it by the height it takes.
   useEffect(() => {
