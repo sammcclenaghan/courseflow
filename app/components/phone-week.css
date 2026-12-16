@@ -165,11 +165,9 @@
   --light: inset 0 1px 0 oklch(1 0 0 / 0.35);
   box-shadow: var(--ring), var(--light);
   transition:
-    top var(--move),
     height var(--move),
-    left var(--move),
     width var(--move),
-    scale 200ms var(--press-ease);
+    scale 200ms var(--press-ease); /* where it is glides as a translate (phone-week.tsx) */
 }
 .pw-event.over {
   box-shadow:

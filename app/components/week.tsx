@@ -100,7 +100,7 @@ export function land(week: Element, code: string, spring: object) {
     .forEach((el, i) => {
       const delay = i * 0.04;
       el.style.opacity = "0"; // held hidden through the delay
-      go(el, { scale: [0.8, 1] }, { ...spring, delay });
+      go(el, { transform: ["scale(0.8)", "scale(1)"] }, { ...spring, delay }); // a whole transform: on the compositor
       go(
         el,
         { opacity: [0, 1], filter: ["blur(8px)", "blur(0px)"] },
@@ -124,7 +124,11 @@ export function leave(week: Element, code: string) {
     ghost.ariaHidden = "true";
     ghost.style.pointerEvents = "none";
     el.parentElement?.append(ghost);
-    go(ghost, { opacity: 0, scale: 0.9 }, LEAVE).then(() => ghost.remove());
+    go(
+      ghost,
+      { opacity: 0, transform: ["scale(1)", "scale(0.9)"] },
+      LEAVE,
+    ).then(() => ghost.remove());
   }
 }
 

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { displayCode } from "../../catalog/codes.ts";
 import { DAYS, half, span, time } from "../format.ts";
 import type { Block, Clash } from "../schedule.ts";
-import { MOVE, REDUCED } from "./motion.ts";
+import { ARRIVE, MOVE, REDUCED, timing } from "./motion.ts";
 import { hours, tint, type WeekEvent, weekEvents } from "./week.tsx";
 import "./phone-week.css";
 
@@ -36,6 +36,7 @@ export function PhoneWeek({
   const el = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const scrolled = useRef(false);
+  const placed = useRef(new Map<string, [number, number]>()); // each block's place, as last drawn
   const [height, setHeight] = useState(0); // the scroller's height; blocks wait for it so they don't glide in at load
 
   useLayoutEffect(() => {
@@ -58,6 +59,36 @@ export function PhoneWeek({
     if (scrolled.current || !height || !s || !events.length) return;
     s.scrollTop = at(Math.min(...events.map((e) => e.start))) * HOUR - 12;
     scrolled.current = true;
+  });
+
+  // Blocks glide on the compositor (FLIP): one that moves is drawn at its new place at once and slides there, as a
+  // translate, from wherever it showed, mid-glide included. Its size, if that changes too, still glides in CSS.
+  useLayoutEffect(() => {
+    const was = placed.current;
+    const now = new Map<string, [number, number]>();
+    const moves: [HTMLElement, string][] = [];
+    // Every read first, then every write, so the reads cost one layout.
+    for (const b of el.current?.querySelectorAll<HTMLElement>(
+      ".pw-event[data-key]",
+    ) ?? []) {
+      const to: [number, number] = [b.offsetLeft, b.offsetTop];
+      const from = was.get(b.dataset.key ?? "");
+      now.set(b.dataset.key ?? "", to);
+      if (REDUCED || !from || (from[0] === to[0] && from[1] === to[1]))
+        continue;
+      const [x = 0, y = 0] = getComputedStyle(b)
+        .translate.split(" ")
+        .map((v) => Number.parseFloat(v) || 0);
+      moves.push([b, `${from[0] + x - to[0]}px ${from[1] + y - to[1]}px`]);
+    }
+    for (const [b, offset] of moves) {
+      for (const a of b.getAnimations()) if (a.id === "glide") a.cancel();
+      b.animate(
+        { translate: [offset, "0px 0px"] },
+        { ...timing(ARRIVE), id: "glide" },
+      );
+    }
+    placed.current = now;
   });
 
   // While a tray covers the bottom, the week slides up just enough to keep the kept meeting in sight below the top;

@@ -150,7 +150,7 @@ effect(() => {
 // A kept change settles with a small bounce: the rare moment a clash is fixed.
 function settle(code: string, type: string) {
   for (const el of document.querySelectorAll(`[data-key^="${code} ${type} "]`))
-    go(el, { scale: [0.92, 1] }, DELIGHT);
+    go(el, { transform: ["scale(0.92)", "scale(1)"] }, DELIGHT);
 }
 
 /** A block was tapped: its clash tray if it clashes, else its class tray. While a preview waits, the tray comes back. */
