@@ -72,34 +72,106 @@ export function setEntries(next: Entry[]) {
   picks.value = { ...picks.value, [term.value]: next };
 }
 
+/** A change that can be undone: what it was, and how things stood just after it. */
+export type Undo = {
+  text: string;
+  at: Record<string, Entry[]>;
+  undo: () => void;
+};
+const latest = signal<Undo | null>(null);
+/** The undo to offer: the latest undoable change, while nothing else has changed the picks since. */
+export const notice = computed(() =>
+  latest.value?.at === picks.value ? latest.value : null,
+);
+
+/**
+ * Makes a change to the picks that can be taken back, e.g.
+ * undoable("Week cleared", () => setEntries([])). Undo puts every term's picks
+ * back as they were, and the term too, so you see what came back. Any later
+ * change to the picks retires the undo, so it never overwrites newer work.
+ */
+export function undoable(text: string, change: () => void) {
+  const before = picks.value;
+  const was = term.value;
+  change();
+  latest.value = {
+    text,
+    at: picks.value,
+    undo() {
+      latest.value = null;
+      term.value = was;
+      picks.value = before;
+    },
+  };
+}
+
+/** Stops offering the undo, e.g. once it has shown long enough. */
+export const dismiss = () => {
+  latest.value = null;
+};
+
+/** A data file didn't load (offline, say): the week offers to try again. */
+export const failed = signal(false);
+/** Whether this device keeps the plan. Private modes can refuse storage. */
+export const saved = signal(true);
+
+/** Loads the terms and the current term's sections, again after a failure. */
+export function retry() {
+  failed.value = false;
+  // The latest term is the next one to register for, so it's where a new
+  // student starts, and where anyone lands if their saved term is gone.
+  loadTerms().then(
+    (list) => {
+      terms.value = list;
+      if (!list.includes(term.value)) term.value = list.at(-1) ?? "";
+    },
+    () => {
+      failed.value = true;
+    },
+  );
+  loadTerm(term.peek());
+}
+
+function loadTerm(code: string) {
+  if (code && !sections.peek()[code])
+    loadSections(code).then(
+      (s) => {
+        sections.value = { ...sections.value, [code]: s };
+      },
+      () => {
+        failed.value = true;
+      },
+    );
+}
+
 export function start() {
   let text: string | null = null;
   try {
     text = localStorage.getItem(KEY);
   } catch {} // private modes can refuse storage; the plan just won't persist
-  const saved = restore(text);
-  picks.value = saved.picks;
-  term.value = saved.term ?? "";
+  const plan = restore(text);
+  picks.value = plan.picks;
+  term.value = plan.term ?? "";
 
-  // The latest term is the next one to register for, so it's where a new
-  // student starts, and where anyone lands if their saved term is gone.
-  loadTerms().then((list) => {
-    terms.value = list;
-    if (!list.includes(term.value)) term.value = list.at(-1) ?? "";
-  });
-
-  effect(() => {
-    const code = term.value;
-    if (code && !sections.peek()[code])
-      loadSections(code).then((s) => {
-        sections.value = { ...sections.value, [code]: s };
-      });
-  });
+  retry();
+  effect(() => loadTerm(term.value));
 
   effect(() => {
     const value = JSON.stringify({ term: term.value, picks: picks.value });
     try {
       localStorage.setItem(KEY, value);
-    } catch {}
+      saved.value = true;
+    } catch {
+      saved.value = false;
+    }
+  });
+
+  // Another tab changed the plan: take its picks, so neither tab saves over
+  // the other's work. Equal picks are left alone, or the tabs would echo.
+  addEventListener("storage", (e) => {
+    if (e.key !== KEY) return;
+    const next = restore(e.newValue).picks;
+    if (JSON.stringify(next) !== JSON.stringify(picks.peek()))
+      picks.value = next;
   });
 }
