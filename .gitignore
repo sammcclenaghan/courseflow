@@ -12,3 +12,4 @@ dist-ssr
 .pi/
 data/raw/
 public/data/
+.claude/worktrees/
