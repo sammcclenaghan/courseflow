@@ -56,6 +56,13 @@ export const picks = signal<Record<string, Entry[]>>({});
 export const sections = signal<Record<string, TermSections>>({});
 /** The search field's text. Not saved. */
 export const query = signal("");
+/** The panel a course page was opened from (search, Explore, a list), so its back goes there. Not saved. */
+export const opened = { from: "/search" };
+/** Notes a panel that links to courses as the one to go back to; a course's own prerequisite links keep the first. */
+export function remember(path: string) {
+  if (path === "/" || ["/search", "/list/"].some((p) => path.startsWith(p)))
+    opened.from = path;
+}
 
 /** The current term's courses, in the order they were added. */
 export const entries = computed(() => picks.value[term.value] ?? []);

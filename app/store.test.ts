@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   entries,
   notice,
+  opened,
   picks,
+  remember,
   restore,
   setEntries,
   term,
@@ -82,5 +84,17 @@ describe("undoable", () => {
     undoable("Week cleared", () => setEntries([]));
     setEntries([math]);
     expect(notice.value).toBeNull();
+  });
+});
+
+describe("remember", () => {
+  it("keeps the panel a course was opened from, through linked courses", () => {
+    remember("/list/mind");
+    remember("/course/PSYC251");
+    remember("/course/PSYC100A");
+    remember("/register");
+    expect(opened.from).toBe("/list/mind");
+    remember("/search");
+    expect(opened.from).toBe("/search");
   });
 });

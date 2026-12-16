@@ -17,7 +17,9 @@ import { Register } from "./routes/register.tsx";
 import { Search } from "./routes/search.tsx";
 import {
   entries,
+  opened,
   query,
+  remember,
   term,
   terms,
   weekBlocks,
@@ -129,6 +131,7 @@ const WeekTitle = () => (
 
 function Desktop() {
   const { path } = useLocation();
+  remember(path);
   const panel = useRef<HTMLDivElement>(null);
   useCatchFocus(panel, path);
   return (
@@ -173,10 +176,8 @@ function Phone() {
   const panel = useRef<HTMLDivElement>(null);
   useCatchFocus(panel, path);
   const list = path.startsWith("/list/");
-  // Where a course was opened from (search or one of Explore's lists), so back returns there.
-  const from = useRef("/search");
-  if (open && !course) from.current = path;
-  const fromList = from.current.startsWith("/list/");
+  remember(path);
+  const fromList = opened.from.startsWith("/list/");
 
   // iOS doesn't resize the page for the keyboard, so the dock rides on top of it by the height it takes.
   useEffect(() => {
@@ -216,7 +217,7 @@ function Phone() {
         depth={course ? (fromList ? 3 : 2) : list ? 2 : 1}
         back={
           course
-            ? () => route(from.current)
+            ? () => route(opened.from === "/" ? "/search" : opened.from)
             : list
               ? () => route("/search")
               : null

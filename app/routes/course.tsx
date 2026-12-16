@@ -23,6 +23,8 @@ import {
 import {
   entries,
   loadTerm,
+  opened,
+  query,
   setEntries,
   term,
   termSections,
@@ -32,6 +34,14 @@ import {
 } from "../store.ts";
 import { titles } from "./search.tsx";
 import "./course.css";
+
+/** What the back link returns to, in the words the panel itself uses. */
+const backLabel = (from: string) =>
+  from.startsWith("/list/")
+    ? "List"
+    : from === "/search" && query.value.trim()
+      ? "Results"
+      : "Explore";
 
 // Courses taken off the week from here, by term and code, so "Add back" brings back the sections they had.
 const removed = new Map<string, Entry>();
@@ -194,7 +204,7 @@ export function CoursePage({ code }: { code: string }) {
 
   return (
     <article class="course">
-      <a class="course-back" href="/search">
+      <a class="course-back" href={opened.from}>
         <svg
           width="12"
           height="12"
@@ -208,7 +218,7 @@ export function CoursePage({ code }: { code: string }) {
         >
           <path d="M10.5 6h-9m4-4.25L1.5 6l4 4.25" />
         </svg>
-        Results
+        {backLabel(opened.from)}
       </a>
       <header class="tray-head course-head">
         <h1 ref={top} tabIndex={-1}>
