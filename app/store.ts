@@ -72,6 +72,14 @@ export function setEntries(next: Entry[]) {
   picks.value = { ...picks.value, [term.value]: next };
 }
 
+/** Loads a term's sections into `sections`, once; e.g. to say which terms offer a course. */
+export function loadTerm(code: string) {
+  if (!sections.peek()[code])
+    loadSections(code).then((s) => {
+      sections.value = { ...sections.value, [code]: s };
+    });
+}
+
 export function start() {
   let text: string | null = null;
   try {
@@ -89,11 +97,7 @@ export function start() {
   });
 
   effect(() => {
-    const code = term.value;
-    if (code && !sections.peek()[code])
-      loadSections(code).then((s) => {
-        sections.value = { ...sections.value, [code]: s };
-      });
+    if (term.value) loadTerm(term.value);
   });
 
   effect(() => {

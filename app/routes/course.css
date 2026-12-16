@@ -1,0 +1,200 @@
+/* The course page: one surface, the tray's type (a 17/20 code over a 15/20 title, 13/20 muted labels), text 24px in
+   on a phone and on the sidebar's line on a wide screen. Space does the grouping; no boxes, no lines. */
+
+.course h1 {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  font: inherit;
+  outline: none; /* focused for screen readers when a course opens, not to be seen */
+}
+.course-meta {
+  margin: 4px 0 0;
+  font: 400 15px / 20px var(--font);
+  color: var(--ink-muted);
+}
+.course-text {
+  margin: 16px 0 0;
+  font: 400 15px / 22px var(--font);
+  color: var(--ink-body);
+  text-wrap: pretty;
+}
+.course-small {
+  margin-top: 4px;
+  color: var(--ink-muted);
+}
+.course section > .tray-label {
+  margin-top: 24px;
+}
+.course-note {
+  margin: 16px 0 0;
+  font: 400 15px / 20px var(--font);
+  color: var(--ink-body);
+}
+.course-note p {
+  margin: 0;
+}
+
+/* Back to the results, only on a wide screen: a phone's tray has its own ←. */
+.course-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  margin: -12px 0 4px -14px;
+  padding: 0 14px;
+  border-radius: 22px;
+  font: 500 15px / 20px var(--font);
+  color: var(--ink-muted);
+  text-decoration: none;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease,
+    scale 200ms var(--press-ease);
+}
+.course-back:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 4%, var(--ground));
+}
+.course-back:active {
+  scale: 0.96;
+}
+.course-back:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.tray .course-back {
+  display: none;
+}
+
+/* The one thing to do: an ink pill that morphs in place, to a soft one once the course is on the week. */
+.course-action {
+  margin-top: 16px;
+}
+.course-add {
+  all: unset;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: 52px;
+  border-radius: 26px;
+  text-align: center;
+  font: 550 15px / 52px var(--font);
+  color: var(--ground);
+  background: var(--ink);
+  cursor: pointer;
+  transition:
+    color 200ms ease,
+    background-color 200ms ease,
+    scale 200ms var(--press-ease);
+}
+.course-add[data-on="true"] {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, var(--ground));
+}
+.course-add[data-on="true"]:hover {
+  background: color-mix(in srgb, var(--ink) 9%, var(--ground));
+}
+.course-add span {
+  display: inline-block;
+  animation: course-label 300ms cubic-bezier(0.19, 1, 0.22, 1);
+}
+@keyframes course-label {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    translate: 0 4px;
+  }
+}
+.course-add:active {
+  scale: 0.98;
+}
+.course-add:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.course-clash,
+.course-away {
+  margin: 8px 0 0;
+  font: 400 15px / 20px var(--font);
+  color: var(--ink-muted);
+}
+.course-away {
+  margin: 0 0 4px;
+  color: var(--ink-body);
+}
+
+/* Sections are the tray's rows; a third line only for what's out of the ordinary (online, off campus). */
+.course-section .course-extra {
+  color: var(--ink-muted);
+}
+.course-section[aria-disabled="true"] {
+  cursor: default;
+}
+.course-section[aria-disabled="true"]:active {
+  scale: none;
+}
+
+/* Prerequisites, as the calendar words them: each rule's words, then what it needs, a step in. */
+.req {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.req .req {
+  padding-left: 16px;
+}
+.req-label,
+.req-text {
+  margin: 0;
+  padding: 4px 0;
+  font: 400 15px / 20px var(--font);
+  color: var(--ink-body);
+}
+.req-course {
+  display: flex;
+  gap: 8px;
+  margin-inline: -14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font: 400 15px / 20px var(--font);
+  color: var(--ink-body);
+  text-decoration: none;
+  transition:
+    background-color 140ms ease,
+    scale 200ms var(--press-ease);
+}
+.req-course b {
+  flex: none;
+  font-weight: 550;
+  color: var(--ink);
+}
+.req-course span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.req-course:hover {
+  background: color-mix(in srgb, var(--ink) 4%, var(--ground));
+}
+.req-course:active {
+  scale: 0.98;
+}
+.req-course:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .course-back,
+  .course-add,
+  .req-course {
+    transition: none;
+  }
+  .course-add span {
+    animation: none;
+  }
+  :is(.course-back, .course-add, .req-course):active {
+    scale: none;
+  }
+}
