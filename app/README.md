@@ -9,7 +9,8 @@ ports it. Read TASTE.md before changing how anything looks or moves.
 | --- | --- |
 | `main.tsx` | Entry: fonts, tokens, `start()`, the router. |
 | `shell.tsx` / `shell.css` | The frame. Wide (≥1000px): sidebar (wordmark, search bar, panel) beside the week. Narrow: the phone week full screen, the search bar docked at the bottom, the panel in a tray above the dock. |
-| `routes/` | Panel content per route: `explore.tsx` (`/`), `search.tsx` (`/search`), `course.tsx` (`/course/:code`). |
+| `routes/` | Panel content per route: `explore.tsx` (`/`), `search.tsx` (`/search`), `course.tsx` (`/course/:code`), `register.tsx` (`/register`: CRNs to copy, change or remove a course). |
+| `week-flow.tsx` | The week's trays on the store: `tapBlock` (clash or class tray), `openClass`, the dip and Done, `removeCourse`/`undoRemove`, `missing` types, and `WeekTrays`/`WeekNotice` for the shell to place. |
 | `store.ts` | Signals: `term`, `terms`, `picks` (per term), `sections`, `query`; computed `entries`, `termSections`, `weekBlocks`, `weekClashes`; `setEntries()`. Saved in localStorage under `courseflow:v1`. |
 | `data.ts` | Lazy, cached fetches of `public/data`: `loadTerms`, `loadIndex`, `loadSections(term)`, `loadCourse(code)`. |
 | `schedule.ts` | Every scheduling rule, pure and tested: `add`, `remove`, `withChoice` (swap a section, link groups respected), `blocks`, `clashes`, `fits`, `rows`, `easiest`, `missingTypes`, `registration` (the CRN list). |
@@ -42,8 +43,6 @@ ports it. Read TASTE.md before changing how anything looks or moves.
 
 - `TODO(search)` results ranking, offered-this-term, empty state, keyboard. `TODO(explore)` the Explore home.
 - `TODO(course)` the course page and adding to the week (`add`, then `land(…, DELIGHT)`).
-- `TODO(week)` the phone clash and class trays and the dip (port `phone-flow.jsx` onto `schedule.ts` and
-  `tray-views.tsx`; the dock should hide while a week tray is open), and the desktop equivalent.
-- The term switcher's saving UX, copying CRNs (`registration()`), Saturday and TBA sections (they're never on the
-  Mon–Fri week; say so where they're picked), and one-time meetings (`once()`, off the typical week).
+- The term switcher's saving UX, and one-time meetings (`once()`, off the typical week; Register says "not on the
+  week" but not their date).
 - The real logo; the wordmark in `shell.tsx` is a placeholder.

@@ -54,6 +54,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  width: max-content;
   max-width: calc(100% - 16px);
   box-sizing: border-box;
   height: 52px;
