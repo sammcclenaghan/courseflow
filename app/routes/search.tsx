@@ -136,7 +136,8 @@ export function Search() {
         </button>
       </div>
     );
-  if (!ready) return null;
+  // The first letter fetches the index: Explore stays until results can replace it, never an empty page between.
+  if (!ready) return <Explore />;
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: arrow keys move between the links inside
     <div ref={list} onKeyDown={arrows}>
