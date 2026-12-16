@@ -35,7 +35,7 @@ import { titles } from "./search.tsx";
 import "./course.css";
 
 /** What the back link returns to, in the words the panel itself uses. */
-const backLabel = (from: string) =>
+export const backLabel = (from: string) =>
   from.startsWith("/list/")
     ? "List"
     : from === "/search" && query.value.trim()

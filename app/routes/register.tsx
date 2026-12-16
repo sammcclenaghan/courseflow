@@ -6,7 +6,14 @@ import { classLabel, when } from "../components/tray-views.tsx";
 import { tint } from "../components/week.tsx";
 import { termName } from "../format.ts";
 import { clashesOf, lead, onWeek, picked, registration } from "../schedule.ts";
-import { entries, notice, term, termSections, weekClashes } from "../store.ts";
+import {
+  entries,
+  notice,
+  opened,
+  term,
+  termSections,
+  weekClashes,
+} from "../store.ts";
 import {
   missing,
   openClash,
@@ -15,6 +22,7 @@ import {
   title,
   undo,
 } from "../week-flow.tsx";
+import { BackLink, backLabel } from "./course.tsx";
 import "./register.css";
 
 /** Where a section meets, saying so when it can't sit on the Mon–Fri week. */
@@ -85,6 +93,8 @@ export function Register() {
 
   return (
     <div class="register">
+      {/* On a wide screen, the way back to the panel Register was opened over; a phone's tray has its own ←/✕. */}
+      <BackLink href={opened.from} label={backLabel(opened.from)} />
       <header class="tray-head">
         <b>Register for {termName(term.value)}</b>
         <span>
