@@ -43,7 +43,7 @@
   scale: 0.98;
 }
 .tray-quiet:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: var(--focus);
   outline-offset: -2px;
 }
 
@@ -117,7 +117,7 @@
   scale: 0.94;
 }
 .notice-button:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: var(--focus);
   outline-offset: 2px;
 }
 

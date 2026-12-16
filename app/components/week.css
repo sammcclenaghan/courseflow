@@ -90,7 +90,7 @@
   scale: 0.98;
 }
 .week-event:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: var(--focus);
   outline-offset: 1px;
 }
 @media (prefers-reduced-motion: reduce) {

@@ -60,7 +60,7 @@
   scale: 0.96;
 }
 .course-back:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: var(--focus);
   outline-offset: -2px;
 }
 .tray .course-back {
@@ -110,7 +110,7 @@
   scale: 0.98;
 }
 .course-add:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: var(--focus);
   outline-offset: 2px;
 }
 .course-clash,
@@ -181,8 +181,12 @@
   scale: 0.98;
 }
 .req-course:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: var(--focus);
   outline-offset: -2px;
+}
+/* In a tray, they nest in its corners like the tray's own rows (32 − 10 = 22px). */
+.tray-body .req-course {
+  border-radius: 22px;
 }
 
 @media (prefers-reduced-motion: reduce) {
