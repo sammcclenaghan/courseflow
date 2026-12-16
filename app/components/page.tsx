@@ -125,6 +125,13 @@ export function pageTurns(on: () => boolean) {
   root.setProperty("--turn", time);
   root.setProperty("--turn-ease", ease);
 
+  // Chrome hit-tests a turning page as <html>, so nothing under it can take a tap: a finger landing mid-turn finishes
+  // the turn at once, and the tap (hit-tested again as it ends) reaches the page it lands on.
+  let turning: ViewTransition | null = null;
+  addEventListener("pointerdown", () => turning?.skipTransition(), {
+    capture: true,
+  });
+
   let drawn = location.pathname;
   options.debounceRendering = (render) =>
     queueMicrotask(() => {
@@ -136,14 +143,15 @@ export function pageTurns(on: () => boolean) {
       const { before, after } = travels(from, to);
       const named: HTMLElement[] = [];
       share(rowOf(before), named);
-      document
-        .startViewTransition(() => {
-          render();
-          share(rowOf(after), named);
-        })
-        .finished.finally(() => {
-          for (const el of named) el.style.viewTransitionName = "";
-        });
+      const turn = document.startViewTransition(() => {
+        render();
+        share(rowOf(after), named);
+      });
+      turning = turn;
+      turn.finished.finally(() => {
+        if (turning === turn) turning = null;
+        for (const el of named) el.style.viewTransitionName = "";
+      });
     });
 }
 

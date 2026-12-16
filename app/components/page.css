@@ -81,7 +81,7 @@
 }
 
 /* Turning a page (page.tsx pageTurns): everything on the one short spring, the old page fading out as the new fades
-   in while what travels (the docked field, a course's code and title) moves. */
+   in while what travels (the docked field, a course's code and title) moves. A tap mid-turn finishes it (page.tsx). */
 ::view-transition-group(*),
 ::view-transition-old(*),
 ::view-transition-new(*) {

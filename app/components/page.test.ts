@@ -1,5 +1,6 @@
 // Which course row travels as a page turns, in plain Node: stub the one bit of DOM motion.ts reads on import.
-import { beforeAll, describe, expect, it } from "vitest";
+import { options } from "preact";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 Object.assign(globalThis, { matchMedia: () => ({ matches: false }) });
 let page: typeof import("./page.tsx");
@@ -38,5 +39,40 @@ describe("splitGlide", () => {
       "linear(0, 0.5, 1)",
     ]);
     expect(page.splitGlide("0s")).toEqual(["0s", "linear"]);
+  });
+});
+
+describe("pageTurns", () => {
+  it("finishes a turn when a finger lands mid-turn, and only then", async () => {
+    const heard: Record<string, () => void> = {};
+    const skipTransition = vi.fn();
+    let done = () => {};
+    Object.assign(globalThis, {
+      location: { pathname: "/" },
+      addEventListener: (type: string, f: () => void) => {
+        heard[type] = f;
+      },
+      document: {
+        documentElement: { style: { setProperty() {} } },
+        querySelector: () => null,
+        startViewTransition: (update: () => void) => {
+          update();
+          const finished = new Promise<void>((r) => {
+            done = r;
+          });
+          return { skipTransition, finished };
+        },
+      },
+    });
+    page.pageTurns(() => true);
+    location.pathname = "/search";
+    options.debounceRendering?.(() => {});
+    await Promise.resolve(); // the turn starts on a microtask
+    heard.pointerdown();
+    expect(skipTransition).toHaveBeenCalledOnce();
+    done();
+    await new Promise((r) => setTimeout(r));
+    heard.pointerdown();
+    expect(skipTransition).toHaveBeenCalledOnce();
   });
 });
