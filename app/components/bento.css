@@ -97,13 +97,12 @@
 .tile-blurb {
   margin-top: 8px;
   font: 400 15px / 20px var(--font);
-  color: var(--ink-muted);
+  color: var(--ink-body); /* muted drops under 4.5:1 on a tile's fill */
   -webkit-line-clamp: 4;
 }
-/* The cover's standfirst: bigger and in body ink, as a magazine sets the line under a headline. */
+/* The cover's standfirst: bigger, as a magazine sets the line under a headline. */
 .feature .tile-blurb {
   font: 400 17px / 24px var(--font);
-  color: var(--ink-body);
   -webkit-line-clamp: 3;
 }
 /* Why it's here: the list it's from, or that it's in your week. Sits on the tile's bottom edge. */
@@ -112,7 +111,7 @@
   margin-top: auto;
   padding-top: 8px;
   font: 400 13px / 20px var(--font);
-  color: var(--ink-muted);
+  color: var(--ink-body);
 }
 .small .course[data-mine="true"] .tile-name {
   -webkit-line-clamp: 2;

@@ -202,6 +202,10 @@
 .tray-row.muted :is(b, span) {
   color: var(--ink-muted);
 } /* bad news stays grey */
+/* On a row's hover or pressed fill, muted would drop under 4.5:1, so "· current" takes body ink there. */
+:is(.tray-row:hover, .tray-row[aria-pressed="true"]):not(.muted) .tray-now {
+  color: var(--ink-body);
+}
 .tray-check {
   flex: none;
   color: var(--ink);

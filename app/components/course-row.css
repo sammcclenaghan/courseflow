@@ -1,6 +1,7 @@
 /* The course row, tuned in the lab. No card: rows sit on the ground and a soft fill shows on hover.
    Baseline polish: hovers fade on Lochie Axon's 140ms, a press shrinks to 0.98 (20ms in, 200ms out), and hovering the
-   list dims the other rows to half after a 0.3s wait (Lochie Axon, at Josh Puckett's 0.5). */
+   list dims the other rows after a 0.3s wait (Lochie Axon). To 0.75, not Josh Puckett's 0.5: a dimmed title stays
+   at the muted floor (about 4.9:1), never a grey too light to read. */
 
 .course-list {
   display: grid;
@@ -36,7 +37,7 @@
 }
 @media (hover: hover) {
   .course-list:hover .course-row:not(:hover) {
-    opacity: 0.5;
+    opacity: 0.75;
     --dim-wait: 0.3s;
   }
 }
