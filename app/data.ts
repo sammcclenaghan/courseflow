@@ -2,7 +2,11 @@
 // when needed and then kept: a small index of every course up front, a term's
 // sections when that term is shown, a subject's details when a course opens.
 import { subject } from "../catalog/codes.ts";
-import type { CourseIndex, SubjectCourses } from "../catalog/courses.ts";
+import type {
+  CourseIndex,
+  SearchWords,
+  SubjectCourses,
+} from "../catalog/courses.ts";
 import type { TermSections } from "../catalog/terms.ts";
 
 const cache = new Map<string, Promise<unknown>>();
@@ -26,6 +30,9 @@ export const loadTerms = () => json<string[]>("/data/terms.json");
 
 /** Every course's [code, title], for search. About 60KB gzipped. */
 export const loadIndex = () => json<CourseIndex>("/data/courses/index.json");
+
+/** Subject names and description words, for search. About 290KB gzipped, so it follows the index. */
+export const loadSearch = () => json<SearchWords>("/data/courses/search.json");
 
 /** A term's sections, by course code. About 40KB gzipped. */
 export const loadSections = (term: string) =>
