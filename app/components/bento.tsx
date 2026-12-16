@@ -1,25 +1,24 @@
 import { displayCode } from "../../catalog/codes.ts";
 import type { Explore, ExploreList } from "../../catalog/explore.ts";
 import type { Tile } from "../bento.ts";
-import { tint } from "./week.tsx";
 import "./bento.css";
 
 const count = (list: ExploreList) => `${list.courses.length} courses`;
 
 // The Explore home: a magazine grid of course tiles in three sizes, with lists as folders between them, then the
 // lists that didn't fit as plain rows. One surface: tiles are soft fills, not cards. A course already in your week
-// wears its week colour (and says so), the only colour here.
+// says so in its muted line; course colours belong to the calendar (DESIGN.md).
 export function Bento({
   tiles,
   more,
   courses,
-  colorOf,
+  mine,
 }: {
   tiles: Tile[];
   more: ExploreList[];
   courses: Explore["courses"];
-  /** A course's colour in your week, if it's there. */
-  colorOf: (code: string) => number | undefined;
+  /** Whether a course is in your week. */
+  mine: (code: string) => boolean;
 }) {
   return (
     <>
@@ -36,7 +35,7 @@ export function Bento({
               <CourseTile
                 tile={tile}
                 course={courses[tile.code]}
-                color={colorOf(tile.code)}
+                mine={mine(tile.code)}
               />
             ) : (
               <a
@@ -78,20 +77,14 @@ export function Bento({
 function CourseTile({
   tile,
   course,
-  color,
+  mine,
 }: {
   tile: Extract<Tile, { kind: "course" }>;
   course: Explore["courses"][string] | undefined;
-  color: number | undefined;
+  mine: boolean;
 }) {
-  const mine = color !== undefined;
   return (
-    <a
-      class="tile course"
-      href={`/course/${tile.code}`}
-      data-mine={mine}
-      style={mine ? tint(color) : undefined}
-    >
+    <a class="tile course" href={`/course/${tile.code}`} data-mine={mine}>
       <b class="tile-code">{displayCode(tile.code)}</b>
       <span class="tile-name">{course?.title}</span>
       {tile.size !== "small" && course?.blurb && (

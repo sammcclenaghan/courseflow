@@ -11,7 +11,7 @@ import { CourseRow } from "../components/course-row.tsx";
 import { loadIndex, loadSearch } from "../data.ts";
 import { type Engine, engine, search } from "../search.ts";
 import { query, termSections } from "../store.ts";
-import { Explore } from "./explore.tsx";
+import { Explore, scroller } from "./explore.tsx";
 import "./search.css";
 
 const PAGE = 50; // rows at a time; more on request, so a one-letter search stays quick to draw
@@ -53,9 +53,6 @@ export const titles = () => {
 
 // Where the list was when a course opened, so coming back lands on the same row.
 let place: { query: string; code: string; scroll: number } | null = null;
-
-const scroller = (el: Element | null) =>
-  el?.closest<HTMLElement>(".sidebar, .tray-scroll") ?? null;
 
 // "/search": results for the search field's text, or Explore while it's empty. ↓ or Enter in the field moves into
 // the list, ↑ ↓ move along it, ↑ from the top goes back to the field. Enter on an exact code opens it.
