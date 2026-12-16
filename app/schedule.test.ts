@@ -9,8 +9,11 @@ import {
   fits,
   lowestSections,
   missingTypes,
+  onWeek,
+  putBack,
   registration,
   remove,
+  rowChoice,
   rows,
   withChoice,
 } from "./schedule.ts";
@@ -71,6 +74,20 @@ describe("add and remove", () => {
     expect(add(one, "SENG265", sections.SENG265)).toBe(one);
     const gap = remove(add(one, "STAT260", sections.STAT260), "SENG265");
     expect(add(gap, "SENG265", sections.SENG265).at(-1)?.color).toBe(0);
+  });
+
+  it("puts a removed course back where it was, with its picks", () => {
+    const gone = remove(week, "SENG265");
+    expect(putBack(gone, week[0], 0)).toEqual(week);
+    expect(putBack(week, week[0], 0)).toBe(week);
+  });
+
+  it("gives a put-back course a new colour if its own was taken", () => {
+    const gone = remove(week, "SENG265");
+    const taken = add(gone, "MATH122", sections.SENG265);
+    expect(taken.at(-1)?.color).toBe(0);
+    const back = putBack(taken, week[0], 0);
+    expect(back[0]).toEqual({ ...week[0], color: 2 });
   });
 });
 
@@ -252,10 +269,32 @@ describe("withChoice", () => {
     expect(withChoice(start, "CSC110", b24, all)).toEqual(start);
   });
 
+  it("picks a row's section that goes with the lecture", () => {
+    const [a01, , b01] = csc110;
+    expect(rowChoice([b01, b02], [a01, b01], csc110)).toBe(b01);
+    expect(rowChoice([b24, b02], [a01, b01], csc110)).toBe(b02);
+    expect(rowChoice([b24], [a01, b01], csc110)).toBeUndefined();
+    expect(rowChoice([a16], [a01, b01], csc110)).toBe(a16);
+  });
+
   it("knows what's still missing", () => {
     expect(missingTypes([a16], csc110)).toEqual(["Lab"]);
     expect(missingTypes([a16, b24], csc110)).toEqual([]);
     expect(missingTypes([], csc110)).toEqual(["Lecture"]);
+  });
+});
+
+describe("onWeek", () => {
+  it("knows which sections the Mon–Fri week can show", () => {
+    expect(onWeek(section("A01", "Lecture", [at([1, 3], 600, 650)]))).toBe(true);
+    const tba = { days: [], time: null, ...FALL };
+    expect(onWeek(section("A01", "Lecture", [tba]))).toBe(false);
+    expect(onWeek(section("A01", "Lecture", [at([6], 600, 650)]))).toBe(false);
+    const day = { startDate: "2026-10-03", endDate: "2026-10-03" };
+    expect(onWeek(section("B01", "Lab", [at([5], 600, 650, day)]))).toBe(false);
+    expect(
+      onWeek(section("A01", "Lecture", [tba, at([0, 2], 600, 650)])),
+    ).toBe(true);
   });
 });
 
