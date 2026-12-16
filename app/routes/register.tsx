@@ -136,22 +136,24 @@ export function Register() {
                     <b>{displayCode(entry.code)}</b>
                     <span>{title(entry.code)}</span>
                   </span>
-                  {sections && (
+                  <span class="register-acts">
+                    {sections && (
+                      <button
+                        type="button"
+                        class="register-small"
+                        onClick={() => change(entry.code, lead(sections))}
+                      >
+                        Change
+                      </button>
+                    )}
                     <button
                       type="button"
                       class="register-small"
-                      onClick={() => change(entry.code, lead(sections))}
+                      onClick={() => removeCourse(entry.code)}
                     >
-                      Change
+                      Remove
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    class="register-small"
-                    onClick={() => removeCourse(entry.code)}
-                  >
-                    Remove
-                  </button>
+                  </span>
                 </div>
                 {!sections && (
                   <p class="tray-none">

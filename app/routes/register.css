@@ -12,8 +12,11 @@
 .register-course {
   margin-top: 24px;
 }
+/* The code is never cut: when it and Change and Remove don't fit on one line, the two drop under it, on the right. */
 .register-head {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 4px;
   min-height: 44px;
@@ -28,9 +31,20 @@
   display: flex;
   flex-direction: column;
 }
+.register-acts {
+  display: flex;
+  gap: 4px;
+}
+.register-name {
+  min-width: min-content; /* the code's width: the title below adds none */
+}
 .register-name > * {
-  overflow: hidden;
   white-space: nowrap;
+}
+.register-name span {
+  width: 0;
+  min-width: 100%;
+  overflow: hidden;
   text-overflow: ellipsis;
 }
 .register-name b {
