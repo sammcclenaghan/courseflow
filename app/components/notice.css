@@ -1,0 +1,85 @@
+/* A frosted pill over the week (it floats over content), with the dock's layered shadow. Its 44px Undo sits 4px in,
+   so the corners nest: 26px outside, 22px inside. Text sits 20px in, as in the bar of a dipped tray. */
+
+.notice {
+  position: fixed;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 20px;
+  border-radius: 26px;
+  background: color-mix(in srgb, var(--ground) 78%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.08);
+  backdrop-filter: blur(18px) saturate(1.08);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent),
+    0 2px 8px rgb(0 0 0 / 0.08),
+    0 8px 24px rgb(0 0 0 / 0.06);
+  font: 400 15px / 20px var(--font);
+  color: var(--ink-body);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  transition:
+    translate var(--move),
+    opacity 200ms ease,
+    visibility 0s;
+}
+.notice[data-open="false"] {
+  translate: 0 16px;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    translate var(--move),
+    opacity 200ms ease,
+    visibility 0s 200ms;
+}
+.notice button {
+  all: unset;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  font: 550 15px / 44px var(--font);
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    scale 200ms var(--press-ease);
+}
+.notice button:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.notice button:active {
+  scale: 0.94;
+  transition-duration: 140ms, 20ms;
+}
+.notice button:focus-visible {
+  outline: var(--focus);
+  outline-offset: -2px;
+}
+
+/* Wide: centred under the week. Phone: centred just above the dock. */
+.planner .notice {
+  bottom: 24px;
+  left: calc(380px + (100% - 380px) / 2);
+}
+.phone .notice {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--dock-bottom) + 52px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice,
+  .notice[data-open="false"],
+  .notice button {
+    transition: none;
+  }
+  .notice[data-open="false"] {
+    translate: none;
+  }
+  .notice button:active {
+    scale: none;
+  }
+}

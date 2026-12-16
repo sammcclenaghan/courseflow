@@ -1,8 +1,13 @@
 import { computed, signal } from "@preact/signals";
-import { useEffect, useState } from "preact/hooks";
+import { createRef, type RefObject } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Route, Router, useLocation } from "preact-iso";
+import { EmptyWeek } from "./components/empty-week.tsx";
+import { Live } from "./components/live.tsx";
+import { Notice } from "./components/notice.tsx";
 import { PhoneWeek } from "./components/phone-week.tsx";
 import { SearchBar } from "./components/search-bar.tsx";
+import { StartOver } from "./components/start-over.tsx";
 import { Tray } from "./components/tray.tsx";
 import { Week } from "./components/week.tsx";
 import { termName, todayColumn } from "./format.ts";
@@ -29,6 +34,25 @@ const termList = computed(() =>
 );
 
 const panelOpen = (path: string) => path !== "/";
+
+// The one search field on screen (wide and phone never show at once), so an empty week can send you to it.
+const searchInput = createRef<HTMLInputElement>();
+const find = () => searchInput.current?.focus();
+
+/** Explore is showing: home, or search with nothing typed. Where the plan's footer goes. */
+const exploring = (path: string) =>
+  path === "/" || (path === "/search" && !query.value.trim());
+
+// Following a link to another panel takes the focused link with it; focus then lands on the panel, so Tab carries on
+// from there rather than from the top of the page.
+function useCatchFocus(panel: RefObject<HTMLElement | null>, path: string) {
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) first.current = false;
+    else if (document.activeElement === document.body)
+      panel.current?.focus({ preventScroll: true });
+  }, [path]);
+}
 
 function Home() {
   const { route } = useLocation();
@@ -64,29 +88,49 @@ function Bar({ onFocus }: { onFocus?: () => void }) {
         if (path !== "/search") route("/search");
       }}
       onFocus={onFocus}
+      inputRef={searchInput}
     />
   );
 }
 
+/** Names the week, and its term, for screen readers. */
+const WeekTitle = () => (
+  <h2 id="week-title" class="sr-only">
+    {term.value ? `Your ${termName(term.value)} week` : "Your week"}
+  </h2>
+);
+
 function Desktop() {
+  const { path } = useLocation();
+  const panel = useRef<HTMLDivElement>(null);
+  useCatchFocus(panel, path);
   return (
     <main class="planner">
-      <aside class="sidebar">
-        <a class="wordmark" href="/">
-          courseflow
-        </a>
-        <Bar />
-        <div class="sidebar-panel">
+      <aside class="sidebar" aria-label="Courses">
+        <h1 class="title">
+          <a class="wordmark" href="/">
+            courseflow
+          </a>
+        </h1>
+        <search>
+          <Bar />
+        </search>
+        <div class="sidebar-panel" ref={panel} tabIndex={-1}>
           <Panel />
+          {exploring(path) && <StartOver />}
         </div>
       </aside>
-      <section class="calendar" aria-label="Your week">
+      <section class="calendar" aria-labelledby="week-title">
+        <WeekTitle />
         <Week
           blocks={weekBlocks.value}
           clashes={weekClashes.value}
           today={todayColumn()}
         />
+        <EmptyWeek onFind={find} />
       </section>
+      <Notice />
+      <Live />
     </main>
   );
 }
@@ -96,6 +140,8 @@ function Phone() {
   const [cover, setCover] = useState(0);
   const open = panelOpen(path);
   const course = path.startsWith("/course/");
+  const panel = useRef<HTMLDivElement>(null);
+  useCatchFocus(panel, path);
 
   // iOS doesn't resize the page for the keyboard, so the dock rides on top of it by the height it takes.
   useEffect(() => {
@@ -116,6 +162,8 @@ function Phone() {
 
   return (
     <main class="phone">
+      <h1 class="sr-only">courseflow</h1>
+      <WeekTitle />
       <div class="edge edge-top" aria-hidden="true" />
       <div class="edge edge-bottom" aria-hidden="true" />
       <PhoneWeek
@@ -127,6 +175,7 @@ function Phone() {
         onTap={() => {}}
         cover={open ? cover : 0}
       />
+      {!open && <EmptyWeek onFind={find} />}
       <Tray
         open={open}
         view={path}
@@ -135,14 +184,18 @@ function Phone() {
         onClose={() => route("/")}
         onHeight={setCover}
         label="Courses"
+        modal={false}
       >
-        <div class="tray-body">
+        <div class="tray-body" ref={panel} tabIndex={-1}>
           <Panel />
+          {exploring(path) && <StartOver onClear={() => route("/")} />}
         </div>
       </Tray>
-      <div class="dock">
+      <search class="dock">
         <Bar onFocus={() => path === "/" && route("/search")} />
-      </div>
+      </search>
+      <Notice />
+      <Live />
     </main>
   );
 }

@@ -10,13 +10,14 @@ ports it. Read TASTE.md before changing how anything looks or moves.
 | `main.tsx` | Entry: fonts, tokens, `start()`, the router. |
 | `shell.tsx` / `shell.css` | The frame. Wide (≥1000px): sidebar (wordmark, search bar, panel) beside the week. Narrow: the phone week full screen, the search bar docked at the bottom, the panel in a tray above the dock. |
 | `routes/` | Panel content per route: `explore.tsx` (`/`), `search.tsx` (`/search`), `course.tsx` (`/course/:code`). |
-| `store.ts` | Signals: `term`, `terms`, `picks` (per term), `sections`, `query`; computed `entries`, `termSections`, `weekBlocks`, `weekClashes`; `setEntries()`. Saved in localStorage under `courseflow:v1`. |
+| `store.ts` | Signals: `term`, `terms`, `picks` (per term), `sections`, `query`; computed `entries`, `termSections`, `weekBlocks`, `weekClashes`; `setEntries()`; `undoable()` and `notice` (the undo on offer); `failed`/`retry()` (data that didn't load); `saved` (storage works). Saved in localStorage under `courseflow:v1`, kept in step across tabs. |
+| `announce.ts` | What screen readers hear when the week changes (adds, removes, clashes, a term switch), pure and tested. |
 | `data.ts` | Lazy, cached fetches of `public/data`: `loadTerms`, `loadIndex`, `loadSections(term)`, `loadCourse(code)`. |
 | `schedule.ts` | Every scheduling rule, pure and tested: `add`, `remove`, `withChoice` (swap a section, link groups respected), `blocks`, `clashes`, `fits`, `rows`, `easiest`, `missingTypes`, `registration` (the CRN list). |
 | `format.ts` | `termName`, `DAYS`, `column`, `dayNames`, `time`/`half`/`span` ("2:30 – 3:20pm"). |
 | `dates.ts` | `YYYY-MM-DD` helpers. |
 | `base.css` | Tokens: ground, three inks, font, press curve. |
-| `components/` | The design system: `course-row`, `search-bar`, `week` (desktop, plus `COLORS`, `tint`, `weekEvents`, `land`), `phone-week`, `tray`, `tray-views` (`ClashView`, `ClassView`, `DipBar`), `motion.ts` (springs). |
+| `components/` | The design system: `course-row`, `search-bar`, `week` (desktop, plus `COLORS`, `tint`, `weekEvents`, `land`), `phone-week`, `tray`, `tray-views` (`ClashView`, `ClassView`, `DipBar`), `motion.ts` (springs), and the shell's own: `empty-week` (first run, and "Try again"), `start-over` (the plan's footer under Explore), `notice` (the Undo pill), `live` (the aria-live region). |
 
 ## Conventions
 
@@ -35,6 +36,10 @@ ports it. Read TASTE.md before changing how anything looks or moves.
 - **Motion.** Use the named springs in `components/motion.ts`: `ARRIVE` (everyday, what arrives), `LEAVE` (what leaves
   or slides, no bounce), `DELIGHT` (a clash fixed, a course landing). Animate with `go()` and CSS transitions with
   `glide()`/`MOVE`, which both honour reduced motion; add a `prefers-reduced-motion` block for CSS transitions.
+- **Undo, not "are you sure?".** Wrap a change that loses work in `undoable("Week cleared", () => setEntries(…))`; the
+  shell shows the Undo. Adds, removes and clashes are announced to screen readers for you (`announce.ts`).
+- **Focus** uses `var(--focus)` (base.css), the muted-ink ring; `.sr-only` hides text from sight but not from screen
+  readers.
 - **Press states** on anything tappable: shrink to 0.98 (wide) or 0.94–0.96 (small) on `:active`, 200ms
   `var(--press-ease)` back.
 
@@ -44,6 +49,6 @@ ports it. Read TASTE.md before changing how anything looks or moves.
 - `TODO(course)` the course page and adding to the week (`add`, then `land(…, DELIGHT)`).
 - `TODO(week)` the phone clash and class trays and the dip (port `phone-flow.jsx` onto `schedule.ts` and
   `tray-views.tsx`; the dock should hide while a week tray is open), and the desktop equivalent.
-- The term switcher's saving UX, copying CRNs (`registration()`), Saturday and TBA sections (they're never on the
+- Copying CRNs (`registration()`), Saturday and TBA sections (they're never on the
   Mon–Fri week; say so where they're picked), and one-time meetings (`once()`, off the typical week).
 - The real logo; the wordmark in `shell.tsx` is a placeholder.
