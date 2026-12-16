@@ -11,6 +11,7 @@ import type { Explore } from "../catalog/explore.ts";
 import type { TermSections } from "../catalog/terms.ts";
 
 const cache = new Map<string, Promise<unknown>>();
+const done = new Map<string, unknown>(); // what has arrived, for drawing at once
 
 /** A data file, fetched once. A failed fetch is forgotten, so it can be retried. */
 function json<T>(path: string): Promise<T> {
@@ -20,7 +21,10 @@ function json<T>(path: string): Promise<T> {
       if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
       return response.json();
     });
-    file.catch(() => cache.delete(path));
+    file.then(
+      (data) => done.set(path, data),
+      () => cache.delete(path),
+    );
     cache.set(path, file);
   }
   return file as Promise<T>;
@@ -39,9 +43,18 @@ export const loadSearch = () => json<SearchWords>("/data/courses/search.json");
 export const loadSections = (term: string) =>
   json<TermSections>(`/data/terms/${term}.json`);
 
+const subjectFile = (code: string) => `/data/courses/${subject(code)}.json`;
+
 /** A course's description, units and requisites, or undefined if unknown. */
 export const loadCourse = async (code: string) =>
-  (await json<SubjectCourses>(`/data/courses/${subject(code)}.json`))[code];
+  (await json<SubjectCourses>(subjectFile(code)))[code];
+
+/** A course already loaded, so its page draws whole on the tap: null if its subject has arrived without it, undefined
+ * if its subject hasn't arrived yet. */
+export const peekCourse = (code: string) => {
+  const courses = done.get(subjectFile(code)) as SubjectCourses | undefined;
+  return courses && (courses[code] ?? null);
+};
 
 /** The Explore home's lists for every term, with their courses' titles. About 10KB gzipped. */
 export const loadExplore = () => json<Explore>("/data/explore.json");

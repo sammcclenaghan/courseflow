@@ -5,7 +5,7 @@ import type { Requisite } from "../../catalog/requisites.ts";
 import type { Section } from "../../catalog/terms.ts";
 import { MOVE } from "../components/motion.ts";
 import { classLabel } from "../components/tray-views.tsx";
-import { loadCourse, loadIndex } from "../data.ts";
+import { loadCourse, loadIndex, peekCourse } from "../data.ts";
 import { join, termName, when } from "../format.ts";
 import {
   addCourse,
@@ -116,23 +116,28 @@ const REQUISITES = [
 // sections this term, and adding it to the week, which lands it there with the delight spring. A wide screen shows
 // it in the sidebar, beside the week it changes; a phone in the tray, forward from the results.
 export function CoursePage({ code }: { code: string }) {
-  const [course, setCourse] = useState<Course | null | "failed" | undefined>();
+  // Drawn whole on the tap when its subject is already here (the shell fetches it as a course link is pressed);
+  // otherwise its name shows at once and the rest fills in.
+  const [got, setGot] = useState<{
+    code: string;
+    course: Course | null | "failed";
+  }>();
+  const course = got?.code === code ? got.course : peekCourse(code);
   const [attempt, setAttempt] = useState(0);
   const [type, setType] = useState<string | null>(null);
   const [said, say] = useState("");
   const top = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    setCourse(undefined);
+    if (peekCourse(code) !== undefined) return;
+    const set = (c: Course | null | "failed") => setGot({ code, course: c });
     loadCourse(code)
-      .then((c) => setCourse(c ?? null))
+      .then((c) => set(c ?? null))
       // A code with no subject file is a code that doesn't exist, unless the index can't load either.
       .catch(() =>
         loadIndex()
-          .then((all) =>
-            setCourse(all.some(([c]) => c === code) ? "failed" : null),
-          )
-          .catch(() => setCourse("failed")),
+          .then((all) => set(all.some(([c]) => c === code) ? "failed" : null))
+          .catch(() => set("failed")),
       );
   }, [code, attempt]);
 
@@ -140,7 +145,7 @@ export function CoursePage({ code }: { code: string }) {
   useLayoutEffect(() => {
     setType(null);
     say("");
-    const box = top.current?.closest(".sidebar, .tray-scroll");
+    const box = top.current?.closest(".sidebar, .page-scroll");
     if (box) box.scrollTop = 0;
     top.current?.focus({ preventScroll: true });
   }, [code]);
