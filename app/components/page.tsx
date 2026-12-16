@@ -114,6 +114,8 @@ function share(row: HTMLElement | null, named: HTMLElement[]) {
   }
 }
 
+const REPEAT = 40; // px: a second tap this close to the last is the same tap again
+
 /**
  * Turns pages with the View Transitions API: every render that changes the path while `on()` is drawn inside one
  * transition, so the old page fades out as the new one fades in. Where it isn't supported, or under reduced motion,
@@ -126,11 +128,21 @@ export function pageTurns(on: () => boolean) {
   root.setProperty("--turn-ease", ease);
 
   // Chrome hit-tests a turning page as <html>, so nothing under it can take a tap: a finger landing mid-turn finishes
-  // the turn at once, and the tap (hit-tested again as it ends) reaches the page it lands on.
+  // the turn at once, and the tap (hit-tested again as it ends) reaches the page it lands on. Not a finger landing
+  // where the last one did, though: that's a double-tap, and the new page may have a button there (Remove from week).
   let turning: ViewTransition | null = null;
-  addEventListener("pointerdown", () => turning?.skipTransition(), {
-    capture: true,
-  });
+  let last = { x: Number.NaN, y: Number.NaN };
+  addEventListener(
+    "pointerdown",
+    (e: PointerEvent) => {
+      const { clientX: x, clientY: y } = e;
+      if (turning && Math.hypot(x - last.x, y - last.y) < REPEAT)
+        e.preventDefault(); // and keeps focus where the first tap put it, like the search field
+      else turning?.skipTransition();
+      last = { x, y };
+    },
+    { capture: true },
+  );
 
   let drawn = location.pathname;
   options.debounceRendering = (render) =>

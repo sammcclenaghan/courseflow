@@ -33,13 +33,14 @@ describe("travels", () => {
 });
 
 describe("pageTurns", () => {
-  it("finishes a turn when a finger lands mid-turn, and only then", async () => {
-    const heard: Record<string, () => void> = {};
+  // A stubbed page that turns from / to /search: what it heard, and the turn's skip and finish.
+  async function turn(tap?: object) {
+    const heard: Record<string, (e: object) => void> = {};
     const skipTransition = vi.fn();
     let done = () => {};
     Object.assign(globalThis, {
       location: { pathname: "/" },
-      addEventListener: (type: string, f: () => void) => {
+      addEventListener: (type: string, f: (e: object) => void) => {
         heard[type] = f;
       },
       document: {
@@ -55,14 +56,30 @@ describe("pageTurns", () => {
       },
     });
     page.pageTurns(() => true);
+    if (tap) heard.pointerdown(tap); // the tap that turns the page
     location.pathname = "/search";
     options.debounceRendering?.(() => {});
     await Promise.resolve(); // the turn starts on a microtask
-    heard.pointerdown();
+    return { tap: heard.pointerdown, skipTransition, done: () => done() };
+  }
+
+  it("finishes a turn when a finger lands mid-turn, and only then", async () => {
+    const { tap, skipTransition, done } = await turn();
+    tap({ clientX: 100, clientY: 600 });
     expect(skipTransition).toHaveBeenCalledOnce();
     done();
     await new Promise((r) => setTimeout(r));
-    heard.pointerdown();
+    tap({ clientX: 300, clientY: 100 });
+    expect(skipTransition).toHaveBeenCalledOnce();
+  });
+
+  it("lets a double-tap's second tap fall on nothing, not on the new page", async () => {
+    const { tap, skipTransition } = await turn({ clientX: 120, clientY: 158 });
+    const preventDefault = vi.fn();
+    tap({ clientX: 126, clientY: 162, preventDefault });
+    expect(skipTransition).not.toHaveBeenCalled();
+    expect(preventDefault).toHaveBeenCalledOnce();
+    tap({ clientX: 120, clientY: 600 });
     expect(skipTransition).toHaveBeenCalledOnce();
   });
 });
