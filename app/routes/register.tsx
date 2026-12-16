@@ -72,9 +72,8 @@ export function Register() {
   const change = openClass;
 
   const regs = ts ? registration(list, ts) : [];
-  const all = regs
-    .map((r) => `${classLabel(r.code, r.type)} ${r.number}: ${r.crn}`)
-    .join("\n");
+  // Just the numbers, one per line, as the button promises: each pastes straight into an Enter CRNs box.
+  const all = regs.map((r) => r.crn).join("\n");
   const undoRow = n && u && (
     <div class="register-undo">
       <span>
