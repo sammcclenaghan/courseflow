@@ -2,7 +2,7 @@
 // for the clash tray. Picking a section previews it on the week and dips the tray to a bar; Done keeps it with a
 // settle, ✕ or the scrim puts the week back, ← drops the preview. Also the notices under them: undo a removal, and a
 // course still missing a lab or tutorial. Phone and desktop share all of it; shell.tsx places it.
-import { computed, signal } from "@preact/signals";
+import { computed, effect, signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { displayCode } from "../catalog/codes.ts";
@@ -36,8 +36,10 @@ import {
 } from "./schedule.ts";
 import {
   entries,
+  held,
   notice,
   setEntries,
+  term,
   termSections,
   undoable,
 } from "./store.ts";
@@ -111,6 +113,11 @@ function close(done: boolean) {
 
 // Leaving the page mid-preview puts the week back, so a reload never keeps a change nobody pressed Done on.
 addEventListener("pagehide", () => close(false));
+// And what's saved stays the week as it was until Done, even if the tab is killed without a pagehide.
+effect(() => {
+  const f = flow.value;
+  held.value = f ? { term: term.peek(), entries: f.saved } : null;
+});
 
 // A kept change settles with a small bounce: the rare moment a clash is fixed.
 function settle(code: string, type: string) {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   entries,
+  held,
   notice,
   opened,
   picks,
@@ -8,6 +9,7 @@ import {
   restore,
   setEntries,
   term,
+  toSave,
   undoable,
 } from "./store.ts";
 
@@ -96,5 +98,18 @@ describe("remember", () => {
     expect(opened.from).toBe("/list/mind");
     remember("/search");
     expect(opened.from).toBe("/search");
+  });
+});
+
+describe("toSave", () => {
+  it("saves a held week in place of its preview", () => {
+    const csc = { code: "CSC225", crns: ["10780"], color: 0 };
+    const preview = { ...csc, crns: ["10781"] };
+    term.value = "202701";
+    picks.value = { "202701": [preview], "202609": [csc] };
+    held.value = { term: "202701", entries: [csc] };
+    expect(toSave.value.picks).toEqual({ "202701": [csc], "202609": [csc] });
+    held.value = null;
+    expect(toSave.value.picks["202701"]).toEqual([preview]);
   });
 });

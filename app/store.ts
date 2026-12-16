@@ -75,6 +75,20 @@ export const weekBlocks = computed(() =>
 export const weekClashes = computed(() => clashes(weekBlocks.value));
 
 /**
+ * A term's week as it was before a preview (week-flow's open tray), saved in place of what the week shows, so a tab
+ * closed mid-preview keeps nothing nobody pressed Done on.
+ */
+export const held = signal<{ term: string; entries: Entry[] } | null>(null);
+/** What goes into localStorage. */
+export const toSave = computed(() => {
+  const h = held.value;
+  return {
+    term: term.value,
+    picks: h ? { ...picks.value, [h.term]: h.entries } : picks.value,
+  };
+});
+
+/**
  * Replaces the current term's picks, e.g. setEntries(add(entries.value, …)).
  * Pass `code` to change another term's, as an undo made after a term switch does.
  */
@@ -173,7 +187,7 @@ export function start() {
   effect(() => loadTerm(term.value));
 
   effect(() => {
-    const value = JSON.stringify({ term: term.value, picks: picks.value });
+    const value = JSON.stringify(toSave.value);
     try {
       localStorage.setItem(KEY, value);
       saved.value = true;
