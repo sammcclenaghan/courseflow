@@ -91,6 +91,26 @@ function Requisites({ items }: { items: Requisite[] }) {
   );
 }
 
+/** A wide screen's back, top left of the sidebar ("← Explore"); a tray hides it, its own ← does the job. */
+export const BackLink = ({ href, label }: { href: string; label: string }) => (
+  <a class="course-back" href={href}>
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.75"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M10.5 6h-9m4-4.25L1.5 6l4 4.25" />
+    </svg>
+    {label}
+  </a>
+);
+
 const REQUISITES = [
   ["prerequisites", "Prerequisites"],
   ["preOrCorequisites", "Prerequisites or corequisites"],
@@ -189,22 +209,7 @@ export function CoursePage({ code }: { code: string }) {
 
   return (
     <article class="course">
-      <a class="course-back" href={opened.from}>
-        <svg
-          width="12"
-          height="12"
-          viewBox="0 0 12 12"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.75"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M10.5 6h-9m4-4.25L1.5 6l4 4.25" />
-        </svg>
-        {backLabel(opened.from)}
-      </a>
+      <BackLink href={opened.from} label={backLabel(opened.from)} />
       <header class="tray-head course-head">
         <h1 ref={top} tabIndex={-1}>
           <b>{name}</b>

@@ -1,16 +1,4 @@
-/* A list's page. Its header is the tray's; the back button is the tray's too, set in the header's corner, and only
-   on a wide screen: in a phone tray, the tray's own ← does it. */
-.list-head {
-  position: relative;
-  min-height: 32px;
-}
-.list-back {
-  top: -6px;
-  right: 0;
-}
-.tray-body .list-back {
-  display: none;
-}
+/* A list's page. Its header is the tray's; on a wide screen the course page's back link sits above it. */
 .list-courses {
   margin-top: 12px;
 }
