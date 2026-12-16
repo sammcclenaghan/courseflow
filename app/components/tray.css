@@ -21,8 +21,9 @@
   --chroma: 0.095;
   position: absolute;
   z-index: 3;
-  inset: auto var(--inset)
-    calc(var(--inset) + var(--tray-bottom, env(safe-area-inset-bottom, 0px)));
+  inset: auto calc(var(--inset) + env(safe-area-inset-right, 0px))
+    calc(var(--inset) + var(--tray-bottom, env(safe-area-inset-bottom, 0px)))
+    calc(var(--inset) + env(safe-area-inset-left, 0px));
   display: flex;
   flex-direction: column;
   overflow: hidden;

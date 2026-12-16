@@ -68,7 +68,8 @@
 }
 .phone .pw {
   --top: calc(env(safe-area-inset-top, 0px) + 8px);
-} /* the day names sit just under the status bar */
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+} /* the day names sit just under the status bar, and clear of the notch in landscape */
 
 /* The dock: the search bar, floating 8px in like the trays, above the keyboard or Safari's toolbar. Frosted, since it
    floats over the week, with the trays' layered shadow. */
@@ -81,8 +82,8 @@
 .dock {
   position: absolute;
   z-index: 4;
-  left: 8px;
-  right: 8px;
+  left: calc(8px + env(safe-area-inset-left, 0px));
+  right: calc(8px + env(safe-area-inset-right, 0px));
   bottom: var(--dock-bottom);
   display: flex;
   gap: 8px;
