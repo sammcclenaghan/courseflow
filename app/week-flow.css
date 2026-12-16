@@ -87,6 +87,17 @@
   left: 50%;
   bottom: calc(var(--dock-bottom) + 52px);
 }
+/* One task at a time: while you type, the notice steps out like Register does. It's about the week, and above the
+   keyboard it would sit over the results. */
+.phone:has(.dock .search-field:focus-within) .notice[data-shown="true"] {
+  opacity: 0;
+  visibility: hidden;
+  translate: -50% 16px;
+  transition:
+    translate var(--out),
+    opacity 150ms,
+    visibility 0s 150ms;
+}
 .planner .notice {
   position: fixed;
   left: calc(380px + (100% - 380px) / 2);
