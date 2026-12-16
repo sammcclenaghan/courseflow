@@ -28,6 +28,7 @@
     env(safe-area-inset-top, 0px) +
     var(--inset)
   ); /* no layout effect (it's anchored by bottom): the gap tray.tsx keeps under the status bar */
+  max-height: 62%; /* trayHeight()'s cap, so a spring's overshoot on a slow frame never runs off the top */
   display: flex;
   flex-direction: column;
   overflow: hidden;
