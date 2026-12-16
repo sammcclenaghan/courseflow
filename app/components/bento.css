@@ -49,8 +49,10 @@
     background-color 140ms ease,
     scale 200ms var(--press-ease);
 }
-.tile:hover {
-  background: var(--fill-hover);
+@media (hover: hover) {
+  .tile:hover {
+    background: var(--fill-hover);
+  }
 }
 .tile:active {
   scale: 0.98;
@@ -135,8 +137,10 @@
   border-radius: var(--tab) var(--r) var(--r);
   background: none;
 }
-.folder:hover {
-  background: none;
+@media (hover: hover) {
+  .folder:hover {
+    background: none;
+  }
 }
 .folder::before,
 .folder::after {
@@ -157,9 +161,11 @@
   inset: 12px 0 0;
   border-radius: 0 var(--r) var(--r);
 }
-.folder:hover::before,
-.folder:hover::after {
-  background: var(--fill-hover);
+@media (hover: hover) {
+  .folder:hover::before,
+  .folder:hover::after {
+    background: var(--fill-hover);
+  }
 }
 .tile-title {
   flex: none;

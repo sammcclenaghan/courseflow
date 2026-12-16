@@ -23,8 +23,10 @@
     background-color 140ms ease,
     scale 200ms var(--press-ease);
 }
-.start-over button:hover {
-  background: color-mix(in srgb, var(--ink) 4%, var(--ground));
+@media (hover: hover) {
+  .start-over button:hover {
+    background: color-mix(in srgb, var(--ink) 4%, var(--ground));
+  }
 }
 .start-over button:active {
   scale: 0.96;

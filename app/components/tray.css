@@ -113,8 +113,10 @@
   position: absolute;
   inset: -6px;
 } /* a 44px tap target */
-.tray-close:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .tray-close:hover {
+    color: var(--ink);
+  }
 }
 .tray-close:active {
   scale: 0.94;
@@ -174,9 +176,14 @@
 .sidebar .tray-row {
   border-radius: 10px;
 }
-.tray-row:hover,
 .tray-row[aria-pressed="true"] {
   background: color-mix(in srgb, var(--ink) 4%, var(--ground));
+}
+/* Touch keeps :hover on whatever was tapped last, which here would look like a second pick. */
+@media (hover: hover) {
+  .tray-row:hover {
+    background: color-mix(in srgb, var(--ink) 4%, var(--ground));
+  }
 }
 .tray-row:focus-visible {
   outline: var(--focus);
@@ -209,8 +216,13 @@
   color: var(--ink-muted);
 } /* bad news stays grey */
 /* On a row's hover or pressed fill, muted would drop under 4.5:1, so "· current" takes body ink there. */
-:is(.tray-row:hover, .tray-row[aria-pressed="true"]):not(.muted) .tray-now {
+.tray-row[aria-pressed="true"]:not(.muted) .tray-now {
   color: var(--ink-body);
+}
+@media (hover: hover) {
+  .tray-row:hover:not(.muted) .tray-now {
+    color: var(--ink-body);
+  }
 }
 .tray-check {
   flex: none;
@@ -257,8 +269,10 @@
     background-color 100ms,
     scale 200ms var(--press-ease);
 }
-.tray-fix:hover {
-  background: color-mix(in srgb, var(--ink) 9%, var(--ground));
+@media (hover: hover) {
+  .tray-fix:hover {
+    background: color-mix(in srgb, var(--ink) 9%, var(--ground));
+  }
 }
 .tray-fix:focus-visible {
   outline: var(--focus);

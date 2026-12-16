@@ -45,8 +45,10 @@
   display: inline-block;
   margin-top: 12px;
 }
-.search-more:hover {
-  background: color-mix(in srgb, var(--ink) 8%, var(--ground));
+@media (hover: hover) {
+  .search-more:hover {
+    background: color-mix(in srgb, var(--ink) 8%, var(--ground));
+  }
 }
 .search-more:active {
   scale: 0.98;

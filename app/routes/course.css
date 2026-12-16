@@ -52,9 +52,11 @@
     background-color 140ms ease,
     scale 200ms var(--press-ease);
 }
-.course-back:hover {
-  color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 4%, var(--ground));
+@media (hover: hover) {
+  .course-back:hover {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--ink) 4%, var(--ground));
+  }
 }
 .course-back:active {
   scale: 0.96;
@@ -92,8 +94,10 @@
   color: var(--ink);
   background: color-mix(in srgb, var(--ink) 6%, var(--ground));
 }
-.course-add[data-on="true"]:hover {
-  background: color-mix(in srgb, var(--ink) 9%, var(--ground));
+@media (hover: hover) {
+  .course-add[data-on="true"]:hover {
+    background: color-mix(in srgb, var(--ink) 9%, var(--ground));
+  }
 }
 .course-add span {
   display: inline-block;
@@ -174,8 +178,10 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.req-course:hover {
-  background: color-mix(in srgb, var(--ink) 4%, var(--ground));
+@media (hover: hover) {
+  .req-course:hover {
+    background: color-mix(in srgb, var(--ink) 4%, var(--ground));
+  }
 }
 .req-course:active {
   scale: 0.98;

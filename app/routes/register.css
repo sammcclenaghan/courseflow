@@ -70,9 +70,11 @@
     color 100ms,
     scale 200ms var(--press-ease);
 }
-.register-small:hover {
-  color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 4%, var(--ground));
+@media (hover: hover) {
+  .register-small:hover {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--ink) 4%, var(--ground));
+  }
 }
 .register-small:active {
   scale: 0.94;

@@ -51,8 +51,10 @@
   scale: 0.96;
   transition-duration: 140ms, 140ms, 20ms;
 }
-.search-bar[data-open] .search-field:hover {
-  background: var(--fill-hover);
+@media (hover: hover) {
+  .search-bar[data-open] .search-field:hover {
+    background: var(--fill-hover);
+  }
 }
 .search-field:focus-within {
   background: var(--ground);
@@ -136,8 +138,10 @@
   border-radius: 22px;
   background: var(--fill);
 }
-.search-bar:not([data-open]) .search-term:hover {
-  background: var(--fill-hover);
+@media (hover: hover) {
+  .search-bar:not([data-open]) .search-term:hover {
+    background: var(--fill-hover);
+  }
 }
 /* A button, not a field, so keyboard focus gets the app's ring (base.css --focus), drawn inside. */
 .search-term:has(.search-pill:focus-visible) {
@@ -197,8 +201,10 @@
 .search-segments button[aria-checked="true"] {
   color: var(--ink);
 }
-.search-segments button[aria-checked="false"]:hover {
-  background: var(--fill-hover);
+@media (hover: hover) {
+  .search-segments button[aria-checked="false"]:hover {
+    background: var(--fill-hover);
+  }
 }
 .search-segments button:focus-visible {
   box-shadow: inset 0 0 0 2px var(--ink-muted);

@@ -39,8 +39,10 @@
     background-color 140ms ease,
     scale 200ms var(--press-ease);
 }
-.empty-week button:hover {
-  background: color-mix(in srgb, var(--ink) 9%, var(--ground));
+@media (hover: hover) {
+  .empty-week button:hover {
+    background: color-mix(in srgb, var(--ink) 9%, var(--ground));
+  }
 }
 .empty-week button:active {
   scale: 0.96;

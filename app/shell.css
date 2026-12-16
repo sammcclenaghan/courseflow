@@ -118,8 +118,10 @@
     background-color 100ms,
     scale 200ms var(--press-ease);
 }
-.register-link:hover {
-  background: color-mix(in srgb, var(--ink) 7%, var(--ground));
+@media (hover: hover) {
+  .register-link:hover {
+    background: color-mix(in srgb, var(--ink) 7%, var(--ground));
+  }
 }
 .register-link:active {
   scale: 0.96;
