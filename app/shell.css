@@ -1,0 +1,147 @@
+/* The app's frame. Wide: week.html's planner, a 380px sidebar beside the week on one surface, no line between.
+   Narrow: the phone week full screen, as baseline.html shows it, with the search bar docked at the bottom. */
+
+/* The placeholder logo: the name in ink, as a course code is set. The real logo comes later. */
+.wordmark {
+  display: block;
+  width: fit-content;
+  margin-bottom: 16px;
+  font: 550 17px / 20px var(--font);
+  color: var(--ink);
+  text-decoration: none;
+}
+.wordmark:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.planner {
+  display: flex;
+  height: 100dvh;
+}
+.sidebar {
+  box-sizing: border-box;
+  flex: none;
+  width: 380px;
+  overflow: hidden auto;
+  padding: 20px;
+}
+.sidebar-panel {
+  margin-top: 12px;
+}
+.sidebar .course-list {
+  margin-inline: -14px;
+} /* the bleed: row text hangs on the search's text line */
+/* The week's 44px day names sit level with the 44px search bar, under the wordmark's 20px and its 16px gap. */
+.calendar {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 56px 20px 20px 0;
+}
+
+/* ── Phone: the page is locked so only the week scrolls, and reaches under Safari's bars. ── */
+@media (width < 1000px) {
+  html {
+    overscroll-behavior: none;
+  }
+}
+.phone {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ground);
+}
+.phone .pw {
+  --top: calc(env(safe-area-inset-top, 0px) + 8px);
+} /* the day names sit just under the status bar */
+
+/* The dock: the search bar, floating 8px in like the trays, above the keyboard or Safari's toolbar. Frosted, since it
+   floats over the week, with the trays' layered shadow. */
+.phone {
+  --dock-bottom: calc(
+    8px +
+    max(env(safe-area-inset-bottom, 0px), var(--keyboard, 0px))
+  );
+}
+.dock {
+  position: absolute;
+  z-index: 4;
+  left: 8px;
+  right: 8px;
+  bottom: var(--dock-bottom);
+}
+.dock .search-bar {
+  --fill: color-mix(in srgb, var(--ground) 78%, transparent);
+  --fill-hover: color-mix(in srgb, var(--ground) 90%, transparent);
+  --float:
+    0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent),
+    0 2px 8px rgb(0 0 0 / 0.08), 0 8px 24px rgb(0 0 0 / 0.06);
+}
+.dock :is(.search-field, .search-term) {
+  -webkit-backdrop-filter: blur(18px) saturate(1.08);
+  backdrop-filter: blur(18px) saturate(1.08);
+  box-shadow: var(--float);
+}
+.dock .search-field:focus-within,
+.dock .search-term:has(.search-pill:focus-visible) {
+  background: var(--ground);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--ink) 15%, var(--ground)),
+    var(--float);
+}
+/* The panel's tray rises above the dock, not over it. */
+.phone .tray {
+  --tray-bottom: calc(var(--dock-bottom) - 8px + 44px + 8px);
+}
+
+/* Safari's status bar and toolbar take their colour from what sits fixed at the screen's edges (Josh Puckett,
+   joshpuckett.me/seamless-mobile-safari): a strip showing 5px at each edge, and a 48px fade from it into the page. */
+.edge {
+  --edge: var(--ground);
+  position: fixed;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+.edge-top {
+  top: 0;
+}
+.edge-bottom {
+  bottom: 0;
+}
+.edge::after,
+.edge::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.edge::after {
+  height: 12px;
+  background: var(--edge);
+}
+.edge-top::after {
+  top: -7px;
+}
+.edge-bottom::after {
+  bottom: -7px;
+}
+.edge::before {
+  height: 48px;
+}
+.edge-top::before {
+  top: 5px;
+  background: linear-gradient(var(--edge), transparent);
+}
+.edge-bottom::before {
+  bottom: 5px;
+  background: linear-gradient(transparent, var(--edge));
+}
+
+/* In a tray, lists bleed out of the 24px inset like the sidebar's, so row text hangs on the tray's text line. */
+.tray-body .course-list {
+  margin-inline: -14px;
+}
