@@ -183,7 +183,8 @@
   display: flex;
   flex-direction: column;
 }
-.tray-row-text > * {
+/* The name stays on one line; the detail wraps, so an alternate-week lab's dates are never cut off. */
+.tray-row-text > b {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
