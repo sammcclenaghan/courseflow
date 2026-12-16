@@ -1,0 +1,67 @@
+/* Search's quiet states: nothing found, a failed load, and "Show more" under a long list. Plain text on the ground,
+   in the course row's sizes; the nudge is muted, since it supports. */
+
+.search-note {
+  padding-block: 14px;
+}
+.search-note p {
+  margin: 0;
+  font: 400 15px / 20px var(--font);
+  color: var(--ink-body);
+  overflow-wrap: anywhere;
+}
+.search-note .search-nudge {
+  margin-top: 4px;
+  color: var(--ink-muted);
+}
+
+/* In a phone's tray the first line shares its row with the ✕, so its text stops short of it. */
+.tray .search-note,
+.tray .course-list li:first-child .course-row {
+  padding-right: 58px;
+}
+
+/* A soft pill, like the tray's fix: the next step, never a dead end. */
+.search-more {
+  all: unset;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 12px 20px;
+  border-radius: 22px;
+  text-align: center;
+  font: 550 15px / 20px var(--font);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 4%, var(--ground));
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    scale 200ms var(--press-ease);
+}
+.search-note .search-more {
+  width: auto;
+  display: inline-block;
+  margin-top: 12px;
+}
+.search-more:hover {
+  background: color-mix(in srgb, var(--ink) 8%, var(--ground));
+}
+.search-more:active {
+  scale: 0.98;
+  transition-duration: 140ms, 20ms;
+}
+.search-more:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-more {
+    transition: none;
+  }
+  .search-more:active {
+    scale: none;
+  }
+}

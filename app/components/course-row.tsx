@@ -23,11 +23,16 @@ export function CourseRow({
   return (
     <li>
       {href ? (
-        <a class="course-row" href={href} onClick={onClick}>
+        <a class="course-row" href={href} onClick={onClick} data-code={code}>
           {inner}
         </a>
       ) : (
-        <button type="button" class="course-row" onClick={onClick}>
+        <button
+          type="button"
+          class="course-row"
+          onClick={onClick}
+          data-code={code}
+        >
           {inner}
         </button>
       )}
