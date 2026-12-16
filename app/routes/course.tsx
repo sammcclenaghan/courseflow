@@ -196,8 +196,15 @@ export function CoursePage({ code }: { code: string }) {
   };
 
   const name = displayCode(code);
-  const title =
-    course && course !== "failed" ? course.title : titles()?.get(code);
+  const loaded = course && course !== "failed" ? course : undefined;
+  const title = loaded ? loaded.title : titles()?.get(code);
+  const meta = [
+    loaded?.units &&
+      `${loaded.units} ${loaded.units === "1" ? "unit" : "units"}`,
+    offered.length ? `Offered ${join(offered.map(termName))}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <article class="course">
@@ -210,6 +217,12 @@ export function CoursePage({ code }: { code: string }) {
       </header>
       <p class="sr-only" aria-live="polite">
         {said}
+      </p>
+
+      {/* What the term's sections tell (offered, Add, the sections) draws on the tap; the subject's details (units,
+          description, requisites) fill in around it, the meta line holding its place so Add never moves. */}
+      <p class="course-meta" aria-hidden={!meta || undefined}>
+        {meta || "\u00a0"}
       </p>
 
       {course === null && (
@@ -228,179 +241,163 @@ export function CoursePage({ code }: { code: string }) {
         </div>
       )}
 
-      {course && course !== "failed" && (
-        <>
-          <p class="course-meta">
-            {[
-              course.units &&
-                `${course.units} ${course.units === "1" ? "unit" : "units"}`,
-              offered.length ? `Offered ${join(offered.map(termName))}` : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-
-          {all &&
-            (list.length ? (
-              <div class="course-action">
-                <button
-                  type="button"
-                  class="course-add"
-                  data-on={!!entry}
-                  onClick={() => (entry ? drop() : add())}
-                >
-                  <span key={entry ? "remove" : stashed ? "back" : "add"}>
-                    {entry
-                      ? "Remove from week"
-                      : stashed
-                        ? "Add back"
-                        : "Add to week"}
-                  </span>
-                </button>
-                {entry && clashing.length > 0 && (
-                  <p class="course-clash">
-                    Clashes with {join(clashing.map(displayCode))}
-                  </p>
-                )}
-                {missing.length > 0 && (
-                  <p class="course-clash">
-                    Pick a {join(missing.map((t) => t.toLowerCase()))} too
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div class="course-action">
-                <p class="course-away">
-                  Not offered in{" "}
-                  {known && !elsewhere.length
-                    ? join(terms.value.map(termName), "or")
-                    : termName(now)}
-                </p>
-                {elsewhere.map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    class="search-more"
-                    onClick={() => {
-                      term.value = t;
-                    }}
-                  >
-                    Switch to {termName(t)}
-                  </button>
-                ))}
-              </div>
+      {all &&
+        (list.length ? (
+          <div class="course-action">
+            <button
+              type="button"
+              class="course-add"
+              data-on={!!entry}
+              onClick={() => (entry ? drop() : add())}
+            >
+              <span key={entry ? "remove" : stashed ? "back" : "add"}>
+                {entry
+                  ? "Remove from week"
+                  : stashed
+                    ? "Add back"
+                    : "Add to week"}
+              </span>
+            </button>
+            {entry && clashing.length > 0 && (
+              <p class="course-clash">
+                Clashes with {join(clashing.map(displayCode))}
+              </p>
+            )}
+            {missing.length > 0 && (
+              <p class="course-clash">
+                Pick a {join(missing.map((t) => t.toLowerCase()))} too
+              </p>
+            )}
+          </div>
+        ) : (
+          <div class="course-action">
+            <p class="course-away">
+              Not offered in{" "}
+              {known && !elsewhere.length
+                ? join(terms.value.map(termName), "or")
+                : termName(now)}
+            </p>
+            {elsewhere.map((t) => (
+              <button
+                key={t}
+                type="button"
+                class="search-more"
+                onClick={() => {
+                  term.value = t;
+                }}
+              >
+                Switch to {termName(t)}
+              </button>
             ))}
+          </div>
+        ))}
 
-          {course.description.map((p) => (
-            <p key={p} class="course-text">
-              {p}
+      {loaded?.description.map((p) => (
+        <p key={p} class="course-text">
+          {p}
+        </p>
+      ))}
+
+      {REQUISITES.map(
+        ([key, label]) =>
+          loaded &&
+          loaded[key].length > 0 && (
+            <section key={key}>
+              <h2 class="tray-label">{label}</h2>
+              <Requisites items={loaded[key]} />
+            </section>
+          ),
+      )}
+
+      {list.length > 0 && all && (
+        <section>
+          <h2 class="tray-label">Sections in {termName(now)}</h2>
+          {types.length > 1 && (
+            <fieldset
+              class="tray-toggle"
+              aria-label="Show"
+              style={{
+                "--i": types.indexOf(shown),
+                "--n": types.length,
+                "--move": MOVE,
+              }}
+            >
+              {types.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={t === shown}
+                  onClick={() => setType(t)}
+                >
+                  {t}s
+                </button>
+              ))}
+            </fieldset>
+          )}
+          {list
+            .filter((s) => s.type === shown)
+            .map((s) => {
+              const chosen = mine.some((m) => m.crn === s.crn);
+              const blocked = !!entry && !chosen && !canChoose(s, mine, list);
+              const clashes =
+                !blocked && !chosen && wouldClash(week, all, code, s);
+              const partner =
+                blocked &&
+                list.find((l) => l.type === lead(list) && l.group === s.group);
+              const more = extras(s);
+              return (
+                <button
+                  key={s.crn}
+                  type="button"
+                  class={`tray-row course-section${blocked || clashes ? " muted" : ""}`}
+                  aria-pressed={chosen}
+                  aria-disabled={blocked || undefined}
+                  onClick={() => !blocked && !chosen && pick(s)}
+                >
+                  <span class="tray-row-text">
+                    <b>
+                      {s.number}
+                      {clashes && <span class="tray-now"> · clashes</span>}
+                      {blocked && (
+                        <span class="tray-now">
+                          {partner
+                            ? ` · goes with ${partner.number}`
+                            : ` · pick a ${lead(list).toLowerCase()} first`}
+                        </span>
+                      )}
+                    </b>
+                    <span>{when(s)}</span>
+                    {more && <span class="course-extra">{more}</span>}
+                  </span>
+                  <svg
+                    class="tray-check"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 8.5l3.25 3.25L13 4.5" />
+                  </svg>
+                </button>
+              );
+            })}
+        </section>
+      )}
+
+      {loaded && loaded.notes.length > 0 && (
+        <section>
+          <h2 class="tray-label">Notes</h2>
+          {loaded.notes.map((n) => (
+            <p key={n} class="course-text course-small">
+              {n}
             </p>
           ))}
-
-          {REQUISITES.map(
-            ([key, label]) =>
-              course[key].length > 0 && (
-                <section key={key}>
-                  <h2 class="tray-label">{label}</h2>
-                  <Requisites items={course[key]} />
-                </section>
-              ),
-          )}
-
-          {list.length > 0 && all && (
-            <section>
-              <h2 class="tray-label">Sections in {termName(now)}</h2>
-              {types.length > 1 && (
-                <fieldset
-                  class="tray-toggle"
-                  aria-label="Show"
-                  style={{
-                    "--i": types.indexOf(shown),
-                    "--n": types.length,
-                    "--move": MOVE,
-                  }}
-                >
-                  {types.map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      aria-pressed={t === shown}
-                      onClick={() => setType(t)}
-                    >
-                      {t}s
-                    </button>
-                  ))}
-                </fieldset>
-              )}
-              {list
-                .filter((s) => s.type === shown)
-                .map((s) => {
-                  const chosen = mine.some((m) => m.crn === s.crn);
-                  const blocked =
-                    !!entry && !chosen && !canChoose(s, mine, list);
-                  const clashes =
-                    !blocked && !chosen && wouldClash(week, all, code, s);
-                  const partner =
-                    blocked &&
-                    list.find(
-                      (l) => l.type === lead(list) && l.group === s.group,
-                    );
-                  const more = extras(s);
-                  return (
-                    <button
-                      key={s.crn}
-                      type="button"
-                      class={`tray-row course-section${blocked || clashes ? " muted" : ""}`}
-                      aria-pressed={chosen}
-                      aria-disabled={blocked || undefined}
-                      onClick={() => !blocked && !chosen && pick(s)}
-                    >
-                      <span class="tray-row-text">
-                        <b>
-                          {s.number}
-                          {clashes && <span class="tray-now"> · clashes</span>}
-                          {blocked && (
-                            <span class="tray-now">
-                              {partner
-                                ? ` · goes with ${partner.number}`
-                                : ` · pick a ${lead(list).toLowerCase()} first`}
-                            </span>
-                          )}
-                        </b>
-                        <span>{when(s)}</span>
-                        {more && <span class="course-extra">{more}</span>}
-                      </span>
-                      <svg
-                        class="tray-check"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 16 16"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M3 8.5l3.25 3.25L13 4.5" />
-                      </svg>
-                    </button>
-                  );
-                })}
-            </section>
-          )}
-
-          {course.notes.length > 0 && (
-            <section>
-              <h2 class="tray-label">Notes</h2>
-              {course.notes.map((n) => (
-                <p key={n} class="course-text course-small">
-                  {n}
-                </p>
-              ))}
-            </section>
-          )}
-        </>
+        </section>
       )}
     </article>
   );
