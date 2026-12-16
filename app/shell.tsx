@@ -127,7 +127,7 @@ function Bar({ onFocus }: { onFocus?: () => void }) {
 // Register: every CRN, for UVic's registration. Shown once there's something to register for.
 function RegisterLink() {
   return entries.value.length ? (
-    <a class="register-link" href="/register">
+    <a class="register-link" href="/register" inert={!!flow.value}>
       Register
     </a>
   ) : null;
@@ -147,9 +147,12 @@ function Desktop() {
   useCatchFocus(panel, path);
   const depth = depthOf(path);
   useSwap(panel, path, depth); // the same slide and bloom as the phone's tray
+  // One task at a time, as on a phone: while a week tray is open the sidebar under it rests, so nothing changes the
+  // week behind a preview, and the week rests too unless the tray waits as a bar (then a block brings it back).
+  const tray = flow.value;
   return (
     <main class="planner">
-      <aside class="sidebar" aria-label="Courses">
+      <aside class="sidebar" aria-label="Courses" inert={!!tray}>
         <h1 class="title">
           <a class="wordmark" href="/">
             courseflow
@@ -165,7 +168,11 @@ function Desktop() {
           </div>
         </div>
       </aside>
-      <section class="calendar" aria-labelledby="week-title">
+      <section
+        class="calendar"
+        aria-labelledby="week-title"
+        inert={!!tray && !tray.dip}
+      >
         <WeekTitle />
         <RegisterLink />
         <Week
@@ -231,6 +238,7 @@ function Phone() {
       <div class="edge edge-top" aria-hidden="true" />
       <div class="edge edge-bottom" aria-hidden="true" />
       <PhoneWeek
+        inert={!!flow.value && !flow.value.dip}
         blocks={weekBlocks.value}
         clashes={weekClashes.value}
         today={todayColumn()}

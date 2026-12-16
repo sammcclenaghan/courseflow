@@ -108,8 +108,12 @@ function close(done: boolean) {
   if (!done) revert(f);
   else if (f.dip) settle(f.dip.code, f.dip.section.type);
   flow.value = null;
-  if (f.from instanceof HTMLElement && f.from.isConnected)
-    f.from.focus({ preventScroll: true });
+  // Once the screen under the tray stops resting (inert lifts on the next render), focus goes back where it was.
+  const { from } = f;
+  requestAnimationFrame(() => {
+    if (from instanceof HTMLElement && from.isConnected)
+      from.focus({ preventScroll: true });
+  });
 }
 
 // Leaving the page mid-preview puts the week back, so a reload never keeps a change nobody pressed Done on.

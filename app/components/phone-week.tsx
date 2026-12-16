@@ -18,6 +18,8 @@ type Props = {
   /** { code, type } of the meeting to keep in sight above the `cover` px a tray covers at the bottom. */
   keep?: { code: string; type: string } | null;
   cover?: number;
+  /** Resting under a week tray: out of reach of Tab and screen readers while the tray is modal. */
+  inert?: boolean;
 };
 
 // The week on a phone, B · Scroll: Monday to Friday at once, at least 8am to 8pm, scrolling, with one unlabelled
@@ -29,6 +31,7 @@ export function PhoneWeek({
   onTap,
   keep,
   cover = 0,
+  inert,
 }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -86,7 +89,12 @@ export function PhoneWeek({
   });
 
   return (
-    <div ref={el} class="pw" style={{ "--hour": `${HOUR}px`, "--move": MOVE }}>
+    <div
+      ref={el}
+      class="pw"
+      inert={inert}
+      style={{ "--hour": `${HOUR}px`, "--move": MOVE }}
+    >
       <div
         ref={scroller}
         class="pw-scroll"
