@@ -6,6 +6,14 @@ import "./tray.css";
 const INSET = 8; // px from the screen's edges
 const STEP = 48; // how far content slides, in px: enough to say which way, short enough to stay a fade
 
+/**
+ * A tray is as tall as its content, up to 62% of the screen so the week keeps room above it, and never taller than the
+ * room left once `edges` (what sits under it, like the keyboard and the dock, and the gap it keeps at the top) are
+ * taken out. Past that the content scrolls.
+ */
+export const trayHeight = (content: number, screen: number, edges: number) =>
+  Math.max(0, Math.min(content, screen * 0.62, screen - edges));
+
 type Props = {
   open: boolean;
   /** A name for what the tray shows. When it changes, the content swaps with a slide and a bloom. */
@@ -109,14 +117,15 @@ export function Tray({
   isOpen.current = open;
   if (open) kept.current = children; // while sinking, the tray keeps showing what it showed
 
-  // As tall as the content, up to 62% of the screen, so the week keeps room above it; past that the content scrolls.
   const resize = (animated: boolean) => {
     const p = panel.current;
     const c = content.current;
     if (!p || !c) return;
-    const h = Math.min(
+    const s = getComputedStyle(p); // bottom carries the keyboard and the dock; margin-top, the gap under the status bar
+    const h = trayHeight(
       c.offsetHeight,
-      (p.parentElement?.clientHeight ?? innerHeight) * 0.62,
+      p.parentElement?.clientHeight ?? innerHeight,
+      Number.parseFloat(s.bottom) + Number.parseFloat(s.marginTop),
     );
     if (animated) go(p, { height: `${h}px` }, ARRIVE);
     else p.style.height = `${h}px`;
@@ -148,6 +157,17 @@ export function Tray({
     const ro = new ResizeObserver(() => isOpen.current && refit.current(true));
     ro.observe(c);
     return () => ro.disconnect();
+  }, []);
+
+  // The keyboard coming or going moves the tray's bottom (shell.tsx sets --keyboard on the same event, after this
+  // listener, so wait a frame to read it).
+  useEffect(() => {
+    const vv = visualViewport;
+    if (!vv) return;
+    const fit = () =>
+      requestAnimationFrame(() => isOpen.current && refit.current(true));
+    vv.addEventListener("resize", fit);
+    return () => vv.removeEventListener("resize", fit);
   }, []);
 
   useEffect(() => {

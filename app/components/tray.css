@@ -24,6 +24,10 @@
   inset: auto calc(var(--inset) + env(safe-area-inset-right, 0px))
     calc(var(--inset) + var(--tray-bottom, env(safe-area-inset-bottom, 0px)))
     calc(var(--inset) + env(safe-area-inset-left, 0px));
+  margin-top: calc(
+    env(safe-area-inset-top, 0px) +
+    var(--inset)
+  ); /* no layout effect (it's anchored by bottom): the gap tray.tsx keeps under the status bar */
   display: flex;
   flex-direction: column;
   overflow: hidden;
