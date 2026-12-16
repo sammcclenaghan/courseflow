@@ -222,9 +222,10 @@
 .dock[data-at="top"] .register-link {
   display: none;
 }
-/* On the page's ground there's nothing to frost. (Frosted, Chrome paints the field's blur for a frame over the course
-   heading as a page turn starts or ends.) */
-.dock[data-at="top"] :is(.search-field, .search-term) {
+/* On the page's ground there's nothing to frost. Nor while a page turns: the field and pill travel as snapshots, and a
+   frosted one carries a square grey box of blurred ground the size of its bounds over whatever it crosses. */
+.dock[data-at="top"] :is(.search-field, .search-term),
+:active-view-transition .dock :is(.search-field, .search-term) {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
