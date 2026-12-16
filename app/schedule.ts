@@ -174,7 +174,9 @@ export function blocks(entries: Entry[], sections: TermSections): Block[] {
 export const onWeek = (section: Section) =>
   section.meetings.some(
     (m) =>
-      m.time && m.startDate !== m.endDate && m.days.some((d) => d >= 1 && d <= 5),
+      m.time &&
+      m.startDate !== m.endDate &&
+      m.days.some((d) => d >= 1 && d <= 5),
   );
 
 /** Whether a block meets on just one date, like a single evening lab. */

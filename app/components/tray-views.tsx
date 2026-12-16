@@ -1,6 +1,7 @@
 // What the week's trays show, from the phone lab (phone-flow.jsx): the clash tray, the class tray and the dip bar.
 // Presentational only: the week flow decides what's open and passes data and handlers in (see app/README.md).
 
+import type { ComponentChildren } from "preact";
 import { displayCode } from "../../catalog/codes.ts";
 import type { Section } from "../../catalog/terms.ts";
 import { column, DAYS, dayNames, half, span, time } from "../format.ts";
@@ -132,6 +133,8 @@ type ClassProps = {
   onType: (type: string) => void;
   rows: ClassRow[];
   onPick: (row: ClassRow) => void;
+  /** Below the sections, e.g. Remove from week. */
+  children?: ComponentChildren;
 };
 
 // A class's sections to pick from: code and title, a Lectures / Labs toggle, and sections with "· current" and a grey
@@ -144,6 +147,7 @@ export function ClassView({
   onType,
   rows,
   onPick,
+  children,
 }: ClassProps) {
   return (
     <div class="tray-body">
@@ -194,6 +198,7 @@ export function ClassView({
           <Check />
         </button>
       ))}
+      {children}
     </div>
   );
 }

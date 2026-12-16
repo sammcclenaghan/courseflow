@@ -1,7 +1,7 @@
 import { displayCode } from "../../catalog/codes.ts";
 import { column, DAYS, half, span, time } from "../format.ts";
 import { type Block, type Clash, once } from "../schedule.ts";
-import { go } from "./motion.ts";
+import { go, MOVE } from "./motion.ts";
 import "./week.css";
 
 // Course colours: blue, green, orange, purple, pink, yellow, teal, and a grey for the eighth. Each is a hue h, a chroma
@@ -109,15 +109,18 @@ export function land(week: Element, code: string, spring: object) {
     });
 }
 
-// A week of classes, Monday to Friday, at least 8am to 8pm, for a wide screen. `today`: the column to mark.
+// A week of classes, Monday to Friday, at least 8am to 8pm, for a wide screen. `today`: the column to mark. Blocks
+// are buttons (`onTap`) and glide when a section changes.
 export function Week({
   blocks,
   clashes,
   today,
+  onTap,
 }: {
   blocks: Block[];
   clashes: Clash[];
   today: number;
+  onTap?: (event: WeekEvent) => void;
 }) {
   const days = weekEvents(blocks, clashes);
   const { from, to } = hours(days);
@@ -132,7 +135,7 @@ export function Week({
   );
 
   return (
-    <div class="week" style={{ "--hours": (to - from) / 60 }}>
+    <div class="week" style={{ "--hours": (to - from) / 60, "--move": MOVE }}>
       <span />
       {DAYS.map((name, d) => (
         <span key={name} class={`week-name${d === today ? " today" : ""}`}>
@@ -150,11 +153,14 @@ export function Week({
       {DAYS.map((name, d) => (
         <div key={name} class="week-day">
           {days[d].map((e) => (
-            <div
+            <button
+              type="button"
               key={e.key}
               class="week-event"
+              data-key={e.key}
               data-code={e.code}
-              title={`${displayCode(e.code)} ${e.section.type} ${e.section.number}, ${name} ${span(e.start, e.end)}${e.clash ? ", clashes" : ""}`}
+              onClick={() => onTap?.(e)}
+              aria-label={`${displayCode(e.code)} ${e.section.type} ${e.section.number}, ${name} ${span(e.start, e.end)}${e.clash ? ", clashes" : ""}`}
               style={{
                 ...place(e.start, e.end),
                 "--lane": e.lane,
@@ -167,7 +173,7 @@ export function Week({
                 <span class="week-type">{e.section.type} · </span>
                 {span(e.start, e.end)}
               </span>
-            </div>
+            </button>
           ))}
         </div>
       ))}

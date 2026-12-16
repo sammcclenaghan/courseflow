@@ -286,15 +286,17 @@ describe("withChoice", () => {
 
 describe("onWeek", () => {
   it("knows which sections the Mon–Fri week can show", () => {
-    expect(onWeek(section("A01", "Lecture", [at([1, 3], 600, 650)]))).toBe(true);
+    expect(onWeek(section("A01", "Lecture", [at([1, 3], 600, 650)]))).toBe(
+      true,
+    );
     const tba = { days: [], time: null, ...FALL };
     expect(onWeek(section("A01", "Lecture", [tba]))).toBe(false);
     expect(onWeek(section("A01", "Lecture", [at([6], 600, 650)]))).toBe(false);
     const day = { startDate: "2026-10-03", endDate: "2026-10-03" };
     expect(onWeek(section("B01", "Lab", [at([5], 600, 650, day)]))).toBe(false);
-    expect(
-      onWeek(section("A01", "Lecture", [tba, at([0, 2], 600, 650)])),
-    ).toBe(true);
+    expect(onWeek(section("A01", "Lecture", [tba, at([0, 2], 600, 650)]))).toBe(
+      true,
+    );
   });
 });
 
