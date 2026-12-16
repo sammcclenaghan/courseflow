@@ -70,6 +70,13 @@ function freeColor(entries: Entry[]) {
 export const remove = (entries: Entry[], code: string) =>
   entries.filter((entry) => entry.code !== code);
 
+/**
+ * A week with the entry `from` (by identity) swapped for `to`, the rest as they are: how a preview goes on and comes
+ * off one course without touching anything else changed meanwhile. A week without `from` stays as it is.
+ */
+export const swap = (entries: Entry[], from: Entry, to: Entry) =>
+  entries.map((entry) => (entry === from ? to : entry));
+
 /** An entry's sections that are still offered, in section order. */
 export const picked = ({ code, crns }: Entry, sections: TermSections) =>
   (sections[code] ?? []).filter((section) => crns.includes(section.crn));

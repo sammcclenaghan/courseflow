@@ -4,7 +4,7 @@
 import { computed, effect, signal } from "@preact/signals";
 import type { TermSections } from "../catalog/terms.ts";
 import { loadSections, loadTerms } from "./data.ts";
-import { blocks, clashes, type Entry } from "./schedule.ts";
+import { blocks, clashes, type Entry, swap } from "./schedule.ts";
 
 /** Bump the version when the saved shape changes, and read the old one in restore. */
 const KEY = "courseflow:v1";
@@ -75,16 +75,22 @@ export const weekBlocks = computed(() =>
 export const weekClashes = computed(() => clashes(weekBlocks.value));
 
 /**
- * A term's week as it was before a preview (week-flow's open tray), saved in place of what the week shows, so a tab
- * closed mid-preview keeps nothing nobody pressed Done on.
+ * The preview showing in week-flow's tray: one course's entry as it was (`from`) and as previewed (`to`). Saved as it
+ * was, so a tab closed mid-preview keeps nothing nobody pressed Done on, and everything else saves as it is.
  */
-export const held = signal<{ term: string; entries: Entry[] } | null>(null);
+export const held = signal<{ term: string; from: Entry; to: Entry } | null>(
+  null,
+);
 /** What goes into localStorage. */
 export const toSave = computed(() => {
   const h = held.value;
+  const list = h && picks.value[h.term];
   return {
     term: term.value,
-    picks: h ? { ...picks.value, [h.term]: h.entries } : picks.value,
+    picks:
+      h && list
+        ? { ...picks.value, [h.term]: swap(list, h.to, h.from) }
+        : picks.value,
   };
 });
 

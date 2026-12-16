@@ -1,7 +1,7 @@
 // The week's trays, from the phone lab (phone-flow.jsx), on the real store: tap a block for its class tray, a clash
 // for the clash tray. Picking a section previews it on the week and dips the tray to a bar; Done keeps it with a
-// settle, ✕ or the scrim puts the week back, ← drops the preview. Also the notices under them: undo a removal, and a
-// course still missing a lab or tutorial. Phone and desktop share all of it; shell.tsx places it.
+// settle; ✕, the scrim and ← take the preview off (that one course, nothing else). Also the notices under them: undo a
+// removal, and a course still missing a lab or tutorial. Phone and desktop share all of it; shell.tsx places it.
 import { computed, effect, signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -34,12 +34,14 @@ import {
   remove,
   rowChoice,
   rows,
+  swap,
   withChoice,
 } from "./schedule.ts";
 import {
   entries,
   held,
   notice,
+  picks,
   setEntries,
   term,
   termSections,
@@ -61,8 +63,10 @@ type View =
   | { kind: "class"; code: string; type: string };
 
 type Flow = {
-  /** The week as it was when the trays opened. Every tray answers to it, so ✕ and ← drop a preview. */
-  saved: Entry[];
+  /** The term the trays opened in. Switching term closes them, so a preview never lands in another term. */
+  term: string;
+  /** The preview on the week: one course's entry as it was and as previewed. ✕ and ← swap it back. */
+  preview: { from: Entry; to: Entry } | null;
   views: View[];
   /** The meeting the phone week keeps in sight above the tray. */
   keep: { code: string; type: string } | null;
@@ -88,15 +92,23 @@ const set = (patch: Partial<Flow>) => {
   if (f) flow.value = { ...f, ...patch };
 };
 
+/** The tray's term's week without its preview: what every tray answers to. */
+function saved(f: Flow) {
+  const list = picks.value[f.term] ?? [];
+  return f.preview ? swap(list, f.preview.to, f.preview.from) : list;
+}
+
+/** Takes the preview off its one course, leaving anything else changed meanwhile as it is. */
 const revert = (f: Flow) => {
-  if (entries.peek() !== f.saved) setEntries(f.saved);
+  if (f.preview) setEntries(saved(f), f.term);
 };
 
 function open(view: View) {
   const from = document.activeElement;
   if (flow.peek()) close(false);
   flow.value = {
-    saved: entries.peek(),
+    term: term.peek(),
+    preview: null,
     views: [view],
     keep: null,
     dip: null,
@@ -123,7 +135,17 @@ addEventListener("pagehide", () => close(false));
 // And what's saved stays the week as it was until Done, even if the tab is killed without a pagehide.
 effect(() => {
   const f = flow.value;
-  held.value = f ? { term: term.peek(), entries: f.saved } : null;
+  held.value = f?.preview ? { term: f.term, ...f.preview } : null;
+});
+// The week changed under the tray: a term switch closes it; another tab's picks taking the preview away raise it.
+effect(() => {
+  const now = term.value;
+  const list = picks.value;
+  const f = flow.peek();
+  if (!f) return;
+  if (now !== f.term) close(false);
+  else if (f.preview && !list[f.term]?.includes(f.preview.to))
+    set({ preview: null, keep: null, dip: null });
 });
 
 // A kept change settles with a small bounce: the rare moment a clash is fixed.
@@ -165,19 +187,27 @@ export const openClass = (code: string, type: string) =>
   open({ kind: "class", code, type });
 
 // A pick previews one change from the saved week, live, and the tray sinks to a bar so the whole week shows.
-function choose(code: string, section: Section) {
+export function choose(code: string, section: Section) {
   const f = flow.peek();
   const ts = termSections.peek();
   if (!f || !ts) return;
-  setEntries(withChoice(f.saved, code, section, ts));
-  set({ keep: { code, type: section.type }, dip: { code, section } });
+  const base = saved(f);
+  const from = base.find((e) => e.code === code);
+  const to = withChoice(base, code, section, ts).find((e) => e.code === code);
+  if (!from || !to) return;
+  setEntries(swap(base, from, to), f.term);
+  set({
+    preview: { from, to },
+    keep: { code, type: section.type },
+    dip: { code, section },
+  });
 }
 
 function back() {
   const f = flow.peek();
   if (!f) return;
   revert(f);
-  set({ views: f.views.slice(0, -1), keep: null, dip: null });
+  set({ views: f.views.slice(0, -1), preview: null, keep: null, dip: null });
 }
 
 // ── Removing, with undo ──
@@ -279,7 +309,8 @@ export function title(code: string) {
 // ── The trays ──
 
 function classTray(f: Flow, view: View, ts: TermSections) {
-  const entry = f.saved.find((e) => e.code === view.code);
+  const week = saved(f);
+  const entry = week.find((e) => e.code === view.code);
   const all = ts[view.code] ?? [];
   if (!entry || !all.length) return null;
   const mine = picked(entry, ts);
@@ -291,7 +322,7 @@ function classTray(f: Flow, view: View, ts: TermSections) {
     const sections = usable(row);
     const choice = rowChoice(sections, mine, all);
     if (!choice) return [];
-    const next = withChoice(f.saved, view.code, choice, ts);
+    const next = withChoice(week, view.code, choice, ts);
     return [
       {
         sections,
@@ -374,14 +405,15 @@ export function WeekTrays() {
         view.kind === "clash" &&
         b.section.crn === view.crn &&
         b.start === view.start;
+      const week = saved(f);
       const clash =
         view.kind === "clash"
-          ? clashes(blocks(f.saved, ts)).find(
+          ? clashes(blocks(week, ts)).find(
               (c) => column(c.day) === view.day && (isMe(c.a) || isMe(c.b)),
             )
           : undefined;
       if (clash) {
-        const fix = easiest(f.saved, ts, clash);
+        const fix = easiest(week, ts, clash);
         label = "Clash";
         body = (
           <ClashView

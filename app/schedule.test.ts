@@ -16,6 +16,7 @@ import {
   remove,
   rowChoice,
   rows,
+  swap,
   withChoice,
   wouldClash,
 } from "./schedule.ts";
@@ -76,6 +77,16 @@ describe("add and remove", () => {
     expect(add(one, "SENG265", sections.SENG265)).toBe(one);
     const gap = remove(add(one, "STAT260", sections.STAT260), "SENG265");
     expect(add(gap, "SENG265", sections.SENG265).at(-1)?.color).toBe(0);
+  });
+});
+
+describe("swap", () => {
+  it("swaps one entry by identity and leaves the rest", () => {
+    const a = { code: "CSC110", crns: ["1"], color: 0 };
+    const b = { code: "MATH100", crns: ["2"], color: 1 };
+    const a2 = { ...a, crns: ["3"] };
+    expect(swap([a, b], a, a2)).toEqual([a2, b]);
+    expect(swap([{ ...a }, b], a, a2)).toEqual([a, b]); // a copy isn't the entry
   });
 });
 

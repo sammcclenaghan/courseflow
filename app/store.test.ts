@@ -102,14 +102,27 @@ describe("remember", () => {
 });
 
 describe("toSave", () => {
-  it("saves a held week in place of its preview", () => {
-    const csc = { code: "CSC225", crns: ["10780"], color: 0 };
-    const preview = { ...csc, crns: ["10781"] };
+  const csc = { code: "CSC225", crns: ["10780"], color: 0 };
+  const preview = { ...csc, crns: ["10781"] };
+  const math = { code: "MATH100", crns: ["21000"], color: 1 };
+
+  it("saves a held course as it was in place of its preview", () => {
     term.value = "202701";
     picks.value = { "202701": [preview], "202609": [csc] };
-    held.value = { term: "202701", entries: [csc] };
+    held.value = { term: "202701", from: csc, to: preview };
     expect(toSave.value.picks).toEqual({ "202701": [csc], "202609": [csc] });
     held.value = null;
     expect(toSave.value.picks["202701"]).toEqual([preview]);
+  });
+
+  it("saves everything else as it is, like a course another tab added", () => {
+    term.value = "202701";
+    held.value = { term: "202701", from: csc, to: preview };
+    picks.value = { "202701": [preview, math] };
+    expect(toSave.value.picks["202701"]).toEqual([csc, math]);
+    // The other tab's picks replace the preview: they save as they came.
+    picks.value = { "202701": [{ ...csc }, math] };
+    expect(toSave.value.picks["202701"]).toEqual([csc, math]);
+    held.value = null;
   });
 });
