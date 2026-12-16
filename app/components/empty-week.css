@@ -1,0 +1,70 @@
+/* Sits over the empty week, centred. The ground behind the words clears the grid lines and feathers into them, so it
+   reads as a clearing, not a card. */
+
+.empty-week {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.empty-week-in {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 20px 24px;
+  border-radius: 32px;
+  background: var(--ground);
+  box-shadow: 0 0 24px 16px var(--ground);
+  pointer-events: auto;
+  text-align: center;
+}
+.empty-week p {
+  margin: 0;
+  font: 550 17px / 20px var(--font);
+  color: var(--ink);
+  text-wrap: balance;
+}
+.empty-week button {
+  all: unset;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 22px;
+  font: 550 15px / 44px var(--font);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, var(--ground));
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    scale 200ms var(--press-ease);
+}
+.empty-week button:hover {
+  background: color-mix(in srgb, var(--ink) 9%, var(--ground));
+}
+.empty-week button:active {
+  scale: 0.96;
+  transition-duration: 140ms, 20ms;
+}
+.empty-week button:focus-visible {
+  outline: var(--focus);
+  outline-offset: 2px;
+}
+
+/* Wide: over the grid, under the day names. Phone: between the day names and the dock. */
+.calendar .empty-week {
+  inset: 56px 20px 20px 0;
+}
+.phone .empty-week {
+  inset: calc(env(safe-area-inset-top, 0px) + 40px) 0
+    calc(var(--dock-bottom) + 52px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .empty-week button {
+    transition: none;
+  }
+  .empty-week button:active {
+    scale: none;
+  }
+}

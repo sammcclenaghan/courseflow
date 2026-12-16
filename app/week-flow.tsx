@@ -29,13 +29,18 @@ import {
   fits,
   missingTypes,
   picked,
-  putBack,
   remove,
   rowChoice,
   rows,
   withChoice,
 } from "./schedule.ts";
-import { entries, picks, setEntries, term, termSections } from "./store.ts";
+import {
+  entries,
+  notice,
+  setEntries,
+  termSections,
+  undoable,
+} from "./store.ts";
 import "./week-flow.css";
 
 type View =
@@ -152,33 +157,16 @@ function back() {
 
 // ── Removing, with undo ──
 
-/** The last removal. Undo stays offered while the week is as the removal left it. */
-export const undo = signal<{
-  entry: Entry;
-  index: number;
-  term: string;
-  after: Entry[];
-} | null>(null);
-
-/** The removal that can still be undone, or null. */
-export const undoable = computed(() =>
-  undo.value && undo.value.after === entries.value ? undo.value : null,
-);
-
+/** Takes a course out of the week, with the undo on offer (store.undoable): the pill, and Register in its place. */
 export function removeCourse(code: string) {
   const list = entries.peek();
   const index = list.findIndex((e) => e.code === code);
   if (index < 0) return;
-  const after = remove(list, code);
-  undo.value = { entry: list[index], index, term: term.peek(), after };
-  setEntries(after);
-}
-
-export function undoRemove() {
-  const u = undo.peek();
-  if (!u) return;
-  setEntries(putBack(picks.peek()[u.term] ?? [], u.entry, u.index), u.term);
-  undo.value = null;
+  undoable(
+    `Removed ${displayCode(code)}`,
+    () => setEntries(remove(list, code)),
+    { entry: list[index], index },
+  );
 }
 
 // ── What's missing ──
@@ -370,19 +358,29 @@ export function WeekTrays() {
 }
 
 const SHOW = { "--in": glide(ARRIVE), "--out": glide(LEAVE) };
-const UNDO_FOR = 10_000; // ms the floating undo stays; the Register panel keeps offering it
+const UNDO_FOR = 10_000; // ms the floating undo stays, paused while the pointer or focus is on it; Register keeps it
 
 /**
- * One frosted pill over the week, for what needs a tap: undo a removal, or pick a missing lab. Hidden while a week
- * tray is open, and undo hides where the page already offers it (`noUndo`).
+ * One frosted pill over the week, for what needs a tap: undo the latest change (store.notice: a removal, a cleared
+ * week), or pick a missing lab. Hidden while a week tray is open, and undo hides where the page already offers it
+ * (`noUndo`).
  */
 export function WeekNotice({ noUndo }: { noUndo?: boolean }) {
-  const u = undoable.value;
+  const u = notice.value;
   const [stale, setStale] = useState<object | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const hold = () => clearTimeout(timer.current);
+  const wait = () => {
+    hold();
+    if (u) timer.current = setTimeout(() => setStale(u), UNDO_FOR);
+  };
+  const el = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!u) return;
-    const t = setTimeout(() => setStale(u), UNDO_FOR);
-    return () => clearTimeout(t);
+    wait();
+    // What was pressed is often gone (Start over hides once the week is empty), so focus comes here, not to the top.
+    if (u && document.activeElement === document.body)
+      el.current?.querySelector("button")?.focus();
+    return hold;
   }, [u]);
   const kept = useRef<ComponentChildren>(null);
 
@@ -392,10 +390,8 @@ export function WeekNotice({ noUndo }: { noUndo?: boolean }) {
   else if (u && !noUndo && stale !== u)
     content = (
       <>
-        <span class="notice-text">
-          Removed <b>{displayCode(u.entry.code)}</b>
-        </span>
-        <button type="button" class="notice-button" onClick={undoRemove}>
+        <span class="notice-text">{u.text}</span>
+        <button type="button" class="notice-button" onClick={u.undo}>
           Undo
         </button>
       </>
@@ -419,11 +415,15 @@ export function WeekNotice({ noUndo }: { noUndo?: boolean }) {
 
   return (
     <div
+      ref={el}
       class="notice"
-      role="status"
       data-shown={!!content}
       inert={!content}
       style={SHOW}
+      onPointerEnter={hold}
+      onPointerLeave={wait}
+      onFocusIn={hold}
+      onFocusOut={wait}
     >
       {kept.current}
     </div>

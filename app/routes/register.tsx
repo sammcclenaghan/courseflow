@@ -7,15 +7,8 @@ import { classLabel, when } from "../components/tray-views.tsx";
 import { tint } from "../components/week.tsx";
 import { termName } from "../format.ts";
 import { lead, onWeek, picked, registration } from "../schedule.ts";
-import { entries, term, termSections } from "../store.ts";
-import {
-  missing,
-  openClass,
-  removeCourse,
-  title,
-  undoable,
-  undoRemove,
-} from "../week-flow.tsx";
+import { entries, notice, term, termSections } from "../store.ts";
+import { missing, openClass, removeCourse, title } from "../week-flow.tsx";
 import "./register.css";
 
 /** Where a section meets, saying so when it can't sit on the Mon–Fri week. */
@@ -33,7 +26,8 @@ export function Register() {
   const { route } = useLocation();
   const ts = termSections.value;
   const list = entries.value;
-  const u = undoable.value;
+  const n = notice.value;
+  const u = n?.removed && n.term === term.value ? n.removed : null;
   // What was just copied, by id ("all" or a CRN), and whether the clipboard took it.
   const [copied, setCopied] = useState<{ id: string; ok: boolean } | null>(
     null,
@@ -65,12 +59,12 @@ export function Register() {
   const all = regs
     .map((r) => `${classLabel(r.code, r.type)} ${r.number}: ${r.crn}`)
     .join("\n");
-  const undoRow = u && u.term === term.value && (
+  const undoRow = n && u && (
     <div class="register-undo">
       <span>
         Removed <b>{displayCode(u.entry.code)}</b>
       </span>
-      <button type="button" class="register-small" onClick={undoRemove}>
+      <button type="button" class="register-small" onClick={n?.undo}>
         Undo
       </button>
     </div>

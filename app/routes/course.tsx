@@ -216,7 +216,7 @@ export function CoursePage({ code }: { code: string }) {
           <span>{title}</span>
         </h1>
       </header>
-      <p class="visually-hidden" aria-live="polite">
+      <p class="sr-only" aria-live="polite">
         {said}
       </p>
 

@@ -182,7 +182,7 @@
   scale: 0.95;
 }
 .pw-event:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: var(--focus);
   outline-offset: 1px;
 }
 

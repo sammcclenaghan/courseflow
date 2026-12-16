@@ -30,7 +30,8 @@
   transition-duration: 140ms, 20ms, 140ms;
 }
 .course-row:focus-visible {
-  outline: 2px solid var(--ink);
+  background: color-mix(in srgb, var(--ink) 4%, var(--ground));
+  outline: var(--focus);
   outline-offset: -2px;
 }
 @media (hover: hover) {

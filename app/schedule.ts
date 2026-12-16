@@ -71,21 +71,10 @@ function freeColor(entries: Entry[], wanted = 0) {
 export const remove = (entries: Entry[], code: string) =>
   entries.filter((entry) => entry.code !== code);
 
-/**
- * Undo for remove: the course back at its old place, with its old picks. It
- * keeps its colour unless another course took it meanwhile. A course already
- * back in the week is left alone.
- */
-export function putBack(
-  entries: Entry[],
-  entry: Entry,
-  index = entries.length,
-): Entry[] {
+/** A removed course back in the week as it was, in its old colour if that's still free. */
+export function putBack(entries: Entry[], entry: Entry): Entry[] {
   if (entries.some((e) => e.code === entry.code)) return entries;
-  return entries.toSpliced(index, 0, {
-    ...entry,
-    color: freeColor(entries, entry.color),
-  });
+  return [...entries, { ...entry, color: freeColor(entries, entry.color) }];
 }
 
 /** An entry's sections that are still offered, in section order. */

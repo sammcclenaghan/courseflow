@@ -140,7 +140,7 @@ export function Search() {
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: arrow keys move between the links inside
     <div ref={list} onKeyDown={arrows}>
-      <p class="visually-hidden" aria-live="polite">
+      <p class="sr-only" aria-live="polite">
         {found.length === 1 ? "1 course" : `${found.length} courses`}
       </p>
       {found.length ? (

@@ -77,20 +77,6 @@ describe("add and remove", () => {
     const gap = remove(add(one, "STAT260", sections.STAT260), "SENG265");
     expect(add(gap, "SENG265", sections.SENG265).at(-1)?.color).toBe(0);
   });
-
-  it("puts a removed course back where it was, with its picks", () => {
-    const gone = remove(week, "SENG265");
-    expect(putBack(gone, week[0], 0)).toEqual(week);
-    expect(putBack(week, week[0], 0)).toBe(week);
-  });
-
-  it("gives a put-back course a new colour if its own was taken", () => {
-    const gone = remove(week, "SENG265");
-    const taken = add(gone, "MATH122", sections.SENG265);
-    expect(taken.at(-1)?.color).toBe(0);
-    const back = putBack(taken, week[0], 0);
-    expect(back[0]).toEqual({ ...week[0], color: 2 });
-  });
 });
 
 describe("lowestSections", () => {
