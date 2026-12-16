@@ -70,7 +70,12 @@ export function useSwap(
       c.before(old);
       go(
         old,
-        { transform: slid(-x, 1), opacity: 0, filter: "blur(8px)" },
+        // From an explicit start: Motion reads the copy's 'none' as this template's zero, scale(0), and grows it from a dot.
+        {
+          transform: [slid(0, 1), slid(-x, 1)],
+          opacity: 0,
+          filter: "blur(8px)",
+        },
         { ...LEAVE, opacity: { duration: 0.12 }, filter: { duration: 0.12 } },
       ).then(() => old.remove());
       go(
