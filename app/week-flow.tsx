@@ -15,11 +15,10 @@ import {
   ClassView,
   classLabel,
   DipBar,
-  when,
 } from "./components/tray-views.tsx";
 import { land, leave, type WeekEvent } from "./components/week.tsx";
 import { loadIndex } from "./data.ts";
-import { column } from "./format.ts";
+import { column, when } from "./format.ts";
 import {
   type Block,
   blocks,

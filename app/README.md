@@ -17,7 +17,7 @@ ports it. Read TASTE.md before changing how anything looks or moves.
 | `schedule.ts` | Every scheduling rule, pure and tested: `add`, `addCourse` (on sections that fit), `remove`, `swap` (one course's entry, as a preview goes on and off), `withChoice`, `rowChoice`, `wouldClash` (swap a section, link groups respected), `onWeek`, `blocks`, `clashes`, `fits`, `rows`, `easiest`, `missingTypes`, `registration` (the CRN list). |
 | `announce.ts` | What screen readers hear when the week changes (adds, removes, clashes, a term switch), pure and tested. |
 | `bento.ts` | Explore's layout, pure and tested: today's tiles (course tiles small / tall / feature, list folders) in grid order, seeded by date and term so it changes once a day. |
-| `format.ts` | `termName`, `DAYS`, `column`, `dayNames`, `time`/`half`/`span` ("2:30 – 3:20pm"). |
+| `format.ts` | `termName`, `DAYS`, `column`, `dayNames`, `time`/`half`/`span` ("2:30 – 3:20pm"), `join` ("A, B and C"), `when` (a section's meetings, with dates for one-time ones). |
 | `dates.ts` | `YYYY-MM-DD` helpers. |
 | `base.css` | Tokens: ground, three inks, font, press curve. |
 | `components/` | The design system: `course-row`, `search-bar`, `week` (desktop, plus `COLORS`, `tint`, `weekEvents`, `land`), `phone-week`, `tray` (and `useSwap`, the slide and bloom between panels, which the desktop sidebar uses too), `tray-views` (`ClashView`, `ClassView`, `DipBar`), `bento` (Explore's grid), `motion.ts` (springs), and the shell's own: `empty-week` (first run, and "Try again"), `start-over` (the plan's footer under Explore), `live` (the aria-live region). |
@@ -57,5 +57,5 @@ come from `catalog/lists.ts` (rules and hand picks), built per term into `public
 
 ## Still to build (TODOs in the code)
 
-- One-time meetings (`once()`, off the typical week; Register says "not on the week" but not their date).
+- One-time meetings (`once()`) stay off the week; `when()` names their dates, and Register lists their clashes.
 - The real logo; the wordmark in `shell.tsx` is a placeholder.

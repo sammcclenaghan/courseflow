@@ -4,9 +4,9 @@ import type { Course } from "../../catalog/courses.ts";
 import type { Requisite } from "../../catalog/requisites.ts";
 import type { Section } from "../../catalog/terms.ts";
 import { MOVE } from "../components/motion.ts";
-import { classLabel, when } from "../components/tray-views.tsx";
+import { classLabel } from "../components/tray-views.tsx";
 import { loadCourse, loadIndex } from "../data.ts";
-import { termName } from "../format.ts";
+import { join, termName, when } from "../format.ts";
 import {
   addCourse,
   canChoose,
@@ -41,12 +41,6 @@ export const backLabel = (from: string) =>
     : from === "/search" && query.value.trim()
       ? "Results"
       : "Explore";
-
-/** Words in a list: "Fall 2026", "Fall 2026 and Spring 2027", "A, B or C". */
-const join = (list: string[], word = "and") =>
-  list.length < 2
-    ? (list[0] ?? "")
-    : `${list.slice(0, -1).join(", ")} ${word} ${list.at(-1)}`;
 
 const CODE = /^[A-Z]{2,4}(-[A-Z])?\d{3}[A-Z]?$/;
 

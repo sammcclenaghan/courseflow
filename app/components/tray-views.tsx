@@ -4,7 +4,7 @@
 import type { ComponentChildren } from "preact";
 import { displayCode } from "../../catalog/codes.ts";
 import type { Section } from "../../catalog/terms.ts";
-import { column, DAYS, dayNames, half, span, time } from "../format.ts";
+import { column, DAYS, dayNames, half, span, time, when } from "../format.ts";
 import type { Block, Clash } from "../schedule.ts";
 import { MOVE } from "./motion.ts";
 import { tint } from "./week.tsx";
@@ -17,14 +17,6 @@ export const classLabel = (code: string, type: string) =>
   type.startsWith("Lecture")
     ? displayCode(code)
     : `${displayCode(code)} ${type.toLowerCase()}`;
-
-/** When a section meets: "Tue 12 – 1:20pm", each timed meeting, or "Time to be announced". */
-export const when = (section: Section) =>
-  section.meetings
-    .flatMap((m) =>
-      m.time ? [`${dayNames(m.days)} ${span(m.time.start, m.time.end)}`] : [],
-    )
-    .join(", ") || "Time to be announced";
 
 const Check = () => (
   <svg

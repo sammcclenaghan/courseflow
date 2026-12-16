@@ -13,10 +13,10 @@ export function weekday(date: string): number {
   return parse(date).getUTCDay();
 }
 
-/** "2027-03-22" → "Mon, Mar 22". */
-export function formatDate(date: string): string {
+/** "2027-03-22" → "Mon, Mar 22", or "Mar 22" without the weekday. */
+export function formatDate(date: string, withDay = true): string {
   return parse(date).toLocaleDateString("en-CA", {
-    weekday: "short",
+    weekday: withDay ? "short" : undefined,
     month: "short",
     day: "numeric",
     timeZone: "UTC",

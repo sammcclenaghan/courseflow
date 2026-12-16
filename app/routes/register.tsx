@@ -2,9 +2,9 @@ import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { displayCode } from "../../catalog/codes.ts";
 import type { Section } from "../../catalog/terms.ts";
-import { classLabel, when } from "../components/tray-views.tsx";
+import { classLabel } from "../components/tray-views.tsx";
 import { tint } from "../components/week.tsx";
-import { termName } from "../format.ts";
+import { termName, when } from "../format.ts";
 import { clashesOf, lead, onWeek, picked, registration } from "../schedule.ts";
 import {
   entries,
