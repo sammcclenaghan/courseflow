@@ -49,6 +49,23 @@
   overflow: hidden auto;
   overscroll-behavior: contain;
 }
+/* Once content scrolls, a ground strip holds ✕ or ← so nothing runs under it or is sliced at the top, its hairline
+   fading in: a divider only once something has scrolled under (TASTE › On a phone, like the phone week's names). */
+.tray::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 68px; /* the button's 18px inset, its 32px, and 18px under it */
+  background: var(--ground);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 8%, var(--ground));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms;
+}
+.tray[data-scrolled]:not([data-slim="true"])::before {
+  opacity: 1;
+}
 .tray-out {
   position: absolute;
   inset: 0 0 auto;
@@ -58,6 +75,7 @@
 .tray-close {
   all: unset;
   position: absolute;
+  z-index: 2;
   top: 18px;
   right: 18px;
   display: grid;
@@ -145,6 +163,10 @@
   transition:
     background-color 100ms,
     scale 200ms var(--press-ease);
+}
+/* The sidebar has no outer shape to nest in, so its rows (a course's sections, Register) take the list rows' 10px. */
+.sidebar .tray-row {
+  border-radius: 10px;
 }
 .tray-row:hover,
 .tray-row[aria-pressed="true"] {

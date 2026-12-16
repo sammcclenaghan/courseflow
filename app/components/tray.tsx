@@ -163,7 +163,15 @@ export function Tray({
         data-slim={!!slim}
         style={{ "--inset": `${INSET}px` }}
       >
-        <div class="tray-scroll">
+        <div
+          class="tray-scroll"
+          onScroll={(e) =>
+            panel.current?.toggleAttribute(
+              "data-scrolled",
+              e.currentTarget.scrollTop > 0,
+            )
+          }
+        >
           <div ref={content} class="tray-in">
             {kept.current}
           </div>
