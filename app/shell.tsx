@@ -12,6 +12,7 @@ import { Week } from "./components/week.tsx";
 import { termName, todayColumn } from "./format.ts";
 import { CoursePage } from "./routes/course.tsx";
 import { Explore } from "./routes/explore.tsx";
+import { ListPage } from "./routes/list.tsx";
 import { Register } from "./routes/register.tsx";
 import { Search } from "./routes/search.tsx";
 import {
@@ -80,6 +81,7 @@ function Panel() {
     <Router>
       <Route path="/" component={Explore} />
       <Route path="/search" component={Search} />
+      <Route path="/list/:id" component={ListPage} />
       <Route path="/course/:code" component={CoursePage} />
       <Route path="/register" component={Register} />
       {/* The week is never a page of its own: it's always there. */}
@@ -170,6 +172,11 @@ function Phone() {
   const course = path.startsWith("/course/");
   const panel = useRef<HTMLDivElement>(null);
   useCatchFocus(panel, path);
+  const list = path.startsWith("/list/");
+  // Where a course was opened from (search or one of Explore's lists), so back returns there.
+  const from = useRef("/search");
+  if (open && !course) from.current = path;
+  const fromList = from.current.startsWith("/list/");
 
   // iOS doesn't resize the page for the keyboard, so the dock rides on top of it by the height it takes.
   useEffect(() => {
@@ -206,8 +213,14 @@ function Phone() {
       <Tray
         open={open}
         view={path}
-        depth={course ? 2 : 1}
-        back={course ? () => route("/search") : null}
+        depth={course ? (fromList ? 3 : 2) : list ? 2 : 1}
+        back={
+          course
+            ? () => route(from.current)
+            : list
+              ? () => route("/search")
+              : null
+        }
         onClose={() => route("/")}
         onHeight={setCover}
         label="Courses"
