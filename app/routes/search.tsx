@@ -68,7 +68,10 @@ export function Search() {
     [ready, q, sections],
   );
   const [shown, setShown] = useState(PAGE);
-  useEffect(load, []);
+  // Not until something's typed: Explore alone doesn't need the 1MB of search words.
+  useEffect(() => {
+    if (q) load();
+  }, [q]);
   useEffect(() => setShown(PAGE), [q]);
 
   const rows = () => [
