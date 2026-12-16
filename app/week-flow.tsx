@@ -1,0 +1,431 @@
+// The week's trays, from the phone lab (phone-flow.jsx), on the real store: tap a block for its class tray, a clash
+// for the clash tray. Picking a section previews it on the week and dips the tray to a bar; Done keeps it with a
+// settle, ✕ or the scrim puts the week back, ← drops the preview. Also the notices under them: undo a removal, and a
+// course still missing a lab or tutorial. Phone and desktop share all of it; shell.tsx places it.
+import { computed, signal } from "@preact/signals";
+import type { ComponentChildren } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { displayCode } from "../catalog/codes.ts";
+import type { Section, TermSections } from "../catalog/terms.ts";
+import { ARRIVE, DELIGHT, glide, go, LEAVE } from "./components/motion.ts";
+import { Tray } from "./components/tray.tsx";
+import {
+  ClashView,
+  type ClassRow,
+  ClassView,
+  classLabel,
+  DipBar,
+  when,
+} from "./components/tray-views.tsx";
+import type { WeekEvent } from "./components/week.tsx";
+import { loadIndex } from "./data.ts";
+import { column } from "./format.ts";
+import {
+  blocks,
+  canChoose,
+  clashes,
+  type Entry,
+  easiest,
+  fits,
+  missingTypes,
+  picked,
+  putBack,
+  remove,
+  rowChoice,
+  rows,
+  withChoice,
+} from "./schedule.ts";
+import { entries, picks, setEntries, term, termSections } from "./store.ts";
+import "./week-flow.css";
+
+type View =
+  | {
+      kind: "clash";
+      code: string;
+      type: string;
+      crn: string;
+      /** The tapped block's column (0 = Monday) and start, which pick out its clash. */
+      day: number;
+      start: number;
+    }
+  | { kind: "class"; code: string; type: string };
+
+type Flow = {
+  /** The week as it was when the trays opened. Every tray answers to it, so ✕ and ← drop a preview. */
+  saved: Entry[];
+  views: View[];
+  /** The meeting the phone week keeps in sight above the tray. */
+  keep: { code: string; type: string } | null;
+  /** The section previewing while the tray waits as a bar. */
+  dip: { code: string; section: Section } | null;
+  /** What had focus before, to give it back on close. */
+  from: Element | null;
+};
+
+/** The open week tray, or null. */
+export const flow = signal<Flow | null>(null);
+/** How many px the week tray covers at the bottom of the screen. */
+export const trayCover = signal(0);
+/** The meeting the phone week keeps in sight above the tray: the preview's, else the open tray's. */
+export const trayKeep = computed(() => {
+  const f = flow.value;
+  const v = f?.views.at(-1);
+  return f?.keep ?? (v ? { code: v.code, type: v.type } : null);
+});
+
+const set = (patch: Partial<Flow>) => {
+  const f = flow.peek();
+  if (f) flow.value = { ...f, ...patch };
+};
+
+const revert = (f: Flow) => {
+  if (entries.peek() !== f.saved) setEntries(f.saved);
+};
+
+function open(view: View) {
+  const from = document.activeElement;
+  if (flow.peek()) close(false);
+  flow.value = {
+    saved: entries.peek(),
+    views: [view],
+    keep: null,
+    dip: null,
+    from,
+  };
+}
+
+function close(done: boolean) {
+  const f = flow.peek();
+  if (!f) return;
+  if (!done) revert(f);
+  else if (f.dip) settle(f.dip.code, f.dip.section.type);
+  flow.value = null;
+  if (f.from instanceof HTMLElement && f.from.isConnected)
+    f.from.focus({ preventScroll: true });
+}
+
+// Leaving the page mid-preview puts the week back, so a reload never keeps a change nobody pressed Done on.
+addEventListener("pagehide", () => close(false));
+
+// A kept change settles with a small bounce: the rare moment a clash is fixed.
+function settle(code: string, type: string) {
+  for (const el of document.querySelectorAll(`[data-key^="${code} ${type} "]`))
+    go(el, { scale: [0.92, 1] }, DELIGHT);
+}
+
+/** A block was tapped: its clash tray if it clashes, else its class tray. While a preview waits, the tray comes back. */
+export function tapBlock(e: WeekEvent) {
+  if (flow.peek()?.dip) return set({ dip: null });
+  open(
+    e.clash
+      ? {
+          kind: "clash",
+          code: e.code,
+          type: e.section.type,
+          crn: e.section.crn,
+          day: e.day,
+          start: e.start,
+        }
+      : { kind: "class", code: e.code, type: e.section.type },
+  );
+}
+
+/** A course's class tray, showing its sections of `type`. */
+export const openClass = (code: string, type: string) =>
+  open({ kind: "class", code, type });
+
+// A pick previews one change from the saved week, live, and the tray sinks to a bar so the whole week shows.
+function choose(code: string, section: Section) {
+  const f = flow.peek();
+  const ts = termSections.peek();
+  if (!f || !ts) return;
+  setEntries(withChoice(f.saved, code, section, ts));
+  set({ keep: { code, type: section.type }, dip: { code, section } });
+}
+
+function back() {
+  const f = flow.peek();
+  if (!f) return;
+  revert(f);
+  set({ views: f.views.slice(0, -1), keep: null, dip: null });
+}
+
+// ── Removing, with undo ──
+
+/** The last removal. Undo stays offered while the week is as the removal left it. */
+export const undo = signal<{
+  entry: Entry;
+  index: number;
+  term: string;
+  after: Entry[];
+} | null>(null);
+
+/** The removal that can still be undone, or null. */
+export const undoable = computed(() =>
+  undo.value && undo.value.after === entries.value ? undo.value : null,
+);
+
+export function removeCourse(code: string) {
+  const list = entries.peek();
+  const index = list.findIndex((e) => e.code === code);
+  if (index < 0) return;
+  const after = remove(list, code);
+  undo.value = { entry: list[index], index, term: term.peek(), after };
+  setEntries(after);
+}
+
+export function undoRemove() {
+  const u = undo.peek();
+  if (!u) return;
+  setEntries(putBack(picks.peek()[u.term] ?? [], u.entry, u.index), u.term);
+  undo.value = null;
+}
+
+// ── What's missing ──
+
+/** "a lab", "an individually supervised study". */
+export const aType = (type: string) =>
+  `${/^[aeiou]/i.test(type) ? "an" : "a"} ${type.toLowerCase()}`;
+
+/** Each course's types still to pick (a lecture but no lab), from schedule.ts missingTypes. */
+export const missing = computed(() => {
+  const ts = termSections.value;
+  if (!ts) return [];
+  return entries.value.flatMap((e) =>
+    ts[e.code]
+      ? missingTypes(picked(e, ts), ts[e.code]).map((type) => ({
+          code: e.code,
+          type,
+        }))
+      : [],
+  );
+});
+
+// ── Course titles, from the search index, fetched once on first need ──
+
+const titles = signal<Record<string, string>>({});
+let asked = false;
+export function title(code: string) {
+  if (!asked) {
+    asked = true;
+    loadIndex()
+      .then((index) => {
+        titles.value = Object.fromEntries(index);
+      })
+      .catch(() => {
+        asked = false;
+      });
+  }
+  return titles.value[code] ?? "";
+}
+
+// ── The trays ──
+
+function classTray(f: Flow, view: View, ts: TermSections) {
+  const entry = f.saved.find((e) => e.code === view.code);
+  const all = ts[view.code] ?? [];
+  if (!entry || !all.length) return null;
+  const mine = picked(entry, ts);
+  const now = entries.value.find((e) => e.code === view.code);
+  // Only sections that go with the lecture are offered; a row of another group's labs isn't a choice.
+  const usable = (row: Section[]) =>
+    row.filter((s) => entry.crns.includes(s.crn) || canChoose(s, mine, all));
+  const list: ClassRow[] = rows(all, view.type).flatMap((row) => {
+    const sections = usable(row);
+    const choice = rowChoice(sections, mine, all);
+    if (!choice) return [];
+    const next = withChoice(f.saved, view.code, choice, ts);
+    return [
+      {
+        sections,
+        current: sections.some((s) => entry.crns.includes(s.crn)),
+        clashes: !fits(next, ts, view.code, view.type),
+        pressed: !!now && sections.some((s) => now.crns.includes(s.crn)),
+      },
+    ];
+  });
+  return (
+    <ClassView
+      code={view.code}
+      title={title(view.code)}
+      types={[...new Set(all.map((s) => s.type))]}
+      type={view.type}
+      onType={(type) =>
+        set({
+          views: [
+            ...f.views.slice(0, -1),
+            { kind: "class", code: view.code, type },
+          ],
+        })
+      }
+      rows={list}
+      onPick={(row) => {
+        const choice = rowChoice(row.sections, mine, all);
+        if (choice) choose(view.code, choice);
+      }}
+    >
+      {!list.length && <p class="tray-none">Pick a lecture first</p>}
+      <button
+        type="button"
+        class="tray-quiet"
+        onClick={() => {
+          revert(f);
+          flow.value = null;
+          removeCourse(view.code);
+        }}
+      >
+        Remove from week
+      </button>
+    </ClassView>
+  );
+}
+
+/** The week's tray, in a layer over its parent: the phone screen, or the desktop sidebar. */
+export function WeekTrays() {
+  const layer = useRef<HTMLDivElement>(null);
+  const f = flow.value;
+  const ts = termSections.value;
+  const view = f?.views.at(-1);
+  const key = f && view ? (f.dip ? "dip" : `${view.kind} ${view.code}`) : null;
+
+  // Focus follows the tray, for keyboards and screen readers: Done in the bar, else the first thing to press.
+  useEffect(() => {
+    if (!key) return;
+    const live = layer.current?.querySelector(".tray-in:not(.tray-out)");
+    const target =
+      live?.querySelector<HTMLElement>(".tray-done") ??
+      live?.querySelector<HTMLElement>("button");
+    target?.focus({ preventScroll: true });
+  }, [key]);
+
+  let body = null;
+  let label = "";
+  if (f && view && ts) {
+    if (f.dip) {
+      const { code, section } = f.dip;
+      label = "Preview";
+      body = (
+        <DipBar
+          label={`${classLabel(code, section.type)} ${section.number}`}
+          detail={when(section)}
+          onRaise={() => set({ dip: null })}
+          onDone={() => close(true)}
+        />
+      );
+    } else {
+      const isMe = (b: { section: Section; start: number }) =>
+        view.kind === "clash" &&
+        b.section.crn === view.crn &&
+        b.start === view.start;
+      const clash =
+        view.kind === "clash"
+          ? clashes(blocks(f.saved, ts)).find(
+              (c) => column(c.day) === view.day && (isMe(c.a) || isMe(c.b)),
+            )
+          : undefined;
+      if (clash) {
+        const fix = easiest(f.saved, ts, clash);
+        label = "Clash";
+        body = (
+          <ClashView
+            clash={clash}
+            tapped={isMe(clash.a) ? clash.a : clash.b}
+            fix={fix}
+            onFix={() => fix && choose(fix.code, fix.section)}
+            onClass={(b) =>
+              set({
+                views: [
+                  ...f.views,
+                  { kind: "class", code: b.code, type: b.section.type },
+                ],
+              })
+            }
+          />
+        );
+      } else {
+        label = displayCode(view.code);
+        body = classTray(f, view, ts);
+      }
+    }
+  }
+
+  return (
+    <div ref={layer} class="week-layer">
+      <Tray
+        open={!!f}
+        view={key}
+        depth={f?.views.length ?? 0}
+        slim={!!f?.dip}
+        back={f && f.views.length > 1 ? back : null}
+        onClose={() => close(false)}
+        onHeight={(px) => {
+          trayCover.value = px;
+        }}
+        label={label}
+      >
+        {body}
+      </Tray>
+    </div>
+  );
+}
+
+const SHOW = { "--in": glide(ARRIVE), "--out": glide(LEAVE) };
+const UNDO_FOR = 10_000; // ms the floating undo stays; the Register panel keeps offering it
+
+/**
+ * One frosted pill over the week, for what needs a tap: undo a removal, or pick a missing lab. Hidden while a week
+ * tray is open, and undo hides where the page already offers it (`noUndo`).
+ */
+export function WeekNotice({ noUndo }: { noUndo?: boolean }) {
+  const u = undoable.value;
+  const [stale, setStale] = useState<object | null>(null);
+  useEffect(() => {
+    if (!u) return;
+    const t = setTimeout(() => setStale(u), UNDO_FOR);
+    return () => clearTimeout(t);
+  }, [u]);
+  const kept = useRef<ComponentChildren>(null);
+
+  const need = missing.value[0];
+  let content = null;
+  if (flow.value) content = null;
+  else if (u && !noUndo && stale !== u)
+    content = (
+      <>
+        <span class="notice-text">
+          Removed <b>{displayCode(u.entry.code)}</b>
+        </span>
+        <button type="button" class="notice-button" onClick={undoRemove}>
+          Undo
+        </button>
+      </>
+    );
+  else if (need)
+    content = (
+      <>
+        <span class="notice-text">
+          <b>{displayCode(need.code)}</b> needs {aType(need.type)}
+        </span>
+        <button
+          type="button"
+          class="notice-button"
+          onClick={() => openClass(need.code, need.type)}
+        >
+          Pick one
+        </button>
+      </>
+    );
+  if (content) kept.current = content; // while leaving, it keeps showing what it showed
+
+  return (
+    <div
+      class="notice"
+      role="status"
+      data-shown={!!content}
+      inert={!content}
+      style={SHOW}
+    >
+      {kept.current}
+    </div>
+  );
+}

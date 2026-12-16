@@ -9,11 +9,12 @@ ports it. Read TASTE.md before changing how anything looks or moves.
 | --- | --- |
 | `main.tsx` | Entry: fonts, tokens, `start()`, the router. |
 | `shell.tsx` / `shell.css` | The frame. Wide (≥1000px): sidebar (wordmark, search bar, panel) beside the week. Narrow: the phone week full screen, the search bar docked at the bottom, the panel in a tray above the dock. |
-| `routes/` | Panel content per route: `explore.tsx` (`/`), `search.tsx` (`/search`, results as you type), `course.tsx` (`/course/:code`, the course page and adding it). |
+| `routes/` | Panel content per route: `explore.tsx` (`/`), `search.tsx` (`/search`, results as you type), `course.tsx` (`/course/:code`, the course page and adding it), `register.tsx` (`/register`: CRNs to copy, change or remove a course). |
 | `search.ts` | Course search, pure and tested: `engine(index, extra?)` builds it, `search(engine, query, offered)` ranks codes (code prefix, then subject name, title, description; one typo forgiven). |
+| `week-flow.tsx` | The week's trays on the store: `tapBlock` (clash or class tray), `openClass`, the dip and Done, `removeCourse`/`undoRemove`, `missing` types, and `WeekTrays`/`WeekNotice` for the shell to place. |
 | `store.ts` | Signals: `term`, `terms`, `picks` (per term), `sections`, `query`; computed `entries`, `termSections`, `weekBlocks`, `weekClashes`; `setEntries()`, `loadTerm(code)`. Saved in localStorage under `courseflow:v1`. |
 | `data.ts` | Lazy, cached fetches of `public/data`: `loadTerms`, `loadIndex`, `loadSearch` (subject names and description words), `loadSections(term)`, `loadCourse(code)`. |
-| `schedule.ts` | Every scheduling rule, pure and tested: `add`, `addCourse` (on sections that fit), `remove`, `putBack`, `withChoice`, `wouldClash` (swap a section, link groups respected), `blocks`, `clashes`, `fits`, `rows`, `easiest`, `missingTypes`, `registration` (the CRN list). |
+| `schedule.ts` | Every scheduling rule, pure and tested: `add`, `addCourse` (on sections that fit), `remove`, `putBack` (undo a remove), `withChoice`, `rowChoice`, `wouldClash` (swap a section, link groups respected), `onWeek`, `blocks`, `clashes`, `fits`, `rows`, `easiest`, `missingTypes`, `registration` (the CRN list). |
 | `format.ts` | `termName`, `DAYS`, `column`, `dayNames`, `time`/`half`/`span` ("2:30 – 3:20pm"). |
 | `dates.ts` | `YYYY-MM-DD` helpers. |
 | `base.css` | Tokens: ground, three inks, font, press curve. |
@@ -42,8 +43,6 @@ ports it. Read TASTE.md before changing how anything looks or moves.
 ## Still to build (TODOs in the code)
 
 - `TODO(explore)` the Explore home.
-- `TODO(week)` the phone clash and class trays and the dip (port `phone-flow.jsx` onto `schedule.ts` and
-  `tray-views.tsx`; the dock should hide while a week tray is open), and the desktop equivalent.
-- The term switcher's saving UX, copying CRNs (`registration()`), Saturday and TBA sections (they're never on the
-  Mon–Fri week; say so where they're picked), and one-time meetings (`once()`, off the typical week).
+- The term switcher's saving UX, and one-time meetings (`once()`, off the typical week; Register says "not on the
+  week" but not their date).
 - The real logo; the wordmark in `shell.tsx` is a placeholder.

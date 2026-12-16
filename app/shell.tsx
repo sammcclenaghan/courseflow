@@ -8,8 +8,24 @@ import { Week } from "./components/week.tsx";
 import { termName, todayColumn } from "./format.ts";
 import { CoursePage } from "./routes/course.tsx";
 import { Explore } from "./routes/explore.tsx";
+import { Register } from "./routes/register.tsx";
 import { Search } from "./routes/search.tsx";
-import { query, term, terms, weekBlocks, weekClashes } from "./store.ts";
+import {
+  entries,
+  query,
+  term,
+  terms,
+  weekBlocks,
+  weekClashes,
+} from "./store.ts";
+import {
+  flow,
+  tapBlock,
+  trayCover,
+  trayKeep,
+  WeekNotice,
+  WeekTrays,
+} from "./week-flow.tsx";
 import "./shell.css";
 
 // The week is the canvas, always on screen; routes only change the panel beside or over it. A wide screen has the
@@ -42,6 +58,7 @@ function Panel() {
       <Route path="/" component={Explore} />
       <Route path="/search" component={Search} />
       <Route path="/course/:code" component={CoursePage} />
+      <Route path="/register" component={Register} />
       {/* The week is never a page of its own: it's always there. */}
       <Route path="/week" component={Home} />
       <Route default component={Home} />
@@ -68,7 +85,17 @@ function Bar({ onFocus }: { onFocus?: () => void }) {
   );
 }
 
+// Register: every CRN, for UVic's registration. Shown once there's something to register for.
+function RegisterLink() {
+  return entries.value.length ? (
+    <a class="register-link" href="/register">
+      Register
+    </a>
+  ) : null;
+}
+
 function Desktop() {
+  const { path } = useLocation();
   return (
     <main class="planner">
       <aside class="sidebar">
@@ -81,12 +108,16 @@ function Desktop() {
         </div>
       </aside>
       <section class="calendar" aria-label="Your week">
+        <RegisterLink />
         <Week
           blocks={weekBlocks.value}
           clashes={weekClashes.value}
           today={todayColumn()}
+          onTap={tapBlock}
         />
       </section>
+      <WeekTrays />
+      <WeekNotice noUndo={path === "/register"} />
     </main>
   );
 }
@@ -122,10 +153,9 @@ function Phone() {
         blocks={weekBlocks.value}
         clashes={weekClashes.value}
         today={todayColumn()}
-        // TODO(week): open the clash tray (a clashing block) or the class tray, as phone-flow.jsx does, with
-        // ClashView / ClassView / DipBar from components/tray-views.tsx and easiest()/withChoice() from schedule.ts.
-        onTap={() => {}}
-        cover={open ? cover : 0}
+        onTap={tapBlock}
+        keep={trayKeep.value}
+        cover={flow.value ? trayCover.value : open ? cover : 0}
       />
       <Tray
         open={open}
@@ -140,9 +170,13 @@ function Phone() {
           <Panel />
         </div>
       </Tray>
-      <div class="dock">
+      <WeekNotice noUndo={path === "/register"} />
+      {/* The dock steps aside while a week tray is open: one task at a time. */}
+      <div class="dock" data-hidden={!!flow.value} inert={!!flow.value}>
         <Bar onFocus={() => path === "/" && route("/search")} />
+        <RegisterLink />
       </div>
+      <WeekTrays />
     </main>
   );
 }

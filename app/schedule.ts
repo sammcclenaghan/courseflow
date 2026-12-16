@@ -71,6 +71,23 @@ function freeColor(entries: Entry[], wanted = 0) {
 export const remove = (entries: Entry[], code: string) =>
   entries.filter((entry) => entry.code !== code);
 
+/**
+ * Undo for remove: the course back at its old place, with its old picks. It
+ * keeps its colour unless another course took it meanwhile. A course already
+ * back in the week is left alone.
+ */
+export function putBack(
+  entries: Entry[],
+  entry: Entry,
+  index = entries.length,
+): Entry[] {
+  if (entries.some((e) => e.code === entry.code)) return entries;
+  return entries.toSpliced(index, 0, {
+    ...entry,
+    color: freeColor(entries, entry.color),
+  });
+}
+
 /** An entry's sections that are still offered, in section order. */
 export const picked = ({ code, crns }: Entry, sections: TermSections) =>
   (sections[code] ?? []).filter((section) => crns.includes(section.crn));
@@ -111,6 +128,15 @@ export function withChoice(
   });
 }
 
+/**
+ * The section to pick from a row of same-time sections: the one already
+ * picked, or else the first that goes with the picks. Undefined when none
+ * can be chosen (a lab of another lecture's group).
+ */
+export const rowChoice = (row: Section[], picks: Section[], all: Section[]) =>
+  row.find((s) => picks.some((pick) => pick.crn === s.crn)) ??
+  row.find((s) => canChoose(s, picks, all));
+
 /** The types the lecture's group has that nothing is picked for yet. */
 export function missingTypes(picks: Section[], sections: Section[]): string[] {
   const lecture = picks.find((pick) => pick.type === lead(sections));
@@ -145,6 +171,19 @@ export function blocks(entries: Entry[], sections: TermSections): Block[] {
     ),
   );
 }
+
+/**
+ * Whether a section shows on the Mon–Fri week: it has a timed weekday meeting
+ * that repeats. TBA, online-only, weekend and one-day sections don't, so the
+ * app lists them elsewhere.
+ */
+export const onWeek = (section: Section) =>
+  section.meetings.some(
+    (m) =>
+      m.time &&
+      m.startDate !== m.endDate &&
+      m.days.some((d) => d >= 1 && d <= 5),
+  );
 
 /** Whether a block meets on just one date, like a single evening lab. */
 export const once = (block: Block) => block.startDate === block.endDate;
@@ -347,10 +386,4 @@ export function wouldClash(
     ({ a, b }) =>
       a.section.crn === section.crn || b.section.crn === section.crn,
   );
-}
-
-/** A removed course back in the week as it was, in its old colour if that's still free. */
-export function putBack(entries: Entry[], entry: Entry): Entry[] {
-  if (entries.some((e) => e.code === entry.code)) return entries;
-  return [...entries, { ...entry, color: freeColor(entries, entry.color) }];
 }

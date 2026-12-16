@@ -34,7 +34,11 @@
   margin-inline: -14px;
 } /* the bleed: row text hangs on the search's text line */
 /* The week's 44px day names sit level with the 44px search bar, under the wordmark's 20px and its 16px gap. */
+.planner {
+  position: relative;
+}
 .calendar {
+  position: relative;
   flex: 1;
   min-width: 0;
   overflow: auto;
@@ -71,6 +75,68 @@
   left: 8px;
   right: 8px;
   bottom: var(--dock-bottom);
+  display: flex;
+  gap: 8px;
+  transition:
+    translate 300ms var(--press-ease),
+    opacity 150ms;
+}
+.dock .search-bar {
+  flex: 1;
+  min-width: 0;
+}
+.dock[data-hidden="true"] {
+  translate: 0 calc(100% + var(--dock-bottom));
+  opacity: 0;
+}
+
+/* Register: a quiet pill, like the term's. On a wide screen it sits top right, level with the wordmark; on a phone,
+   frosted, at the end of the dock. */
+.register-link {
+  flex: none;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  font: 500 15px / 44px var(--font);
+  color: var(--ink);
+  text-decoration: none;
+  background: color-mix(in srgb, var(--ink) 4%, var(--ground));
+  transition:
+    background-color 100ms,
+    scale 200ms var(--press-ease);
+}
+.register-link:hover {
+  background: color-mix(in srgb, var(--ink) 7%, var(--ground));
+}
+.register-link:active {
+  scale: 0.96;
+}
+.register-link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.calendar .register-link {
+  position: absolute;
+  top: 8px;
+  right: 20px;
+}
+.dock .register-link {
+  background: color-mix(in srgb, var(--ground) 78%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.08);
+  backdrop-filter: blur(18px) saturate(1.08);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent),
+    0 2px 8px rgb(0 0 0 / 0.08),
+    0 8px 24px rgb(0 0 0 / 0.06);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock,
+  .register-link {
+    transition: none;
+  }
+  .register-link:active {
+    scale: none;
+  }
 }
 .dock .search-bar {
   --fill: color-mix(in srgb, var(--ground) 78%, transparent);

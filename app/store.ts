@@ -67,9 +67,12 @@ export const weekBlocks = computed(() =>
 );
 export const weekClashes = computed(() => clashes(weekBlocks.value));
 
-/** Replaces the current term's picks, e.g. setEntries(add(entries.value, …)). */
-export function setEntries(next: Entry[]) {
-  picks.value = { ...picks.value, [term.value]: next };
+/**
+ * Replaces the current term's picks, e.g. setEntries(add(entries.value, …)).
+ * Pass `code` to change another term's, as an undo made after a term switch does.
+ */
+export function setEntries(next: Entry[], code = term.value) {
+  picks.value = { ...picks.value, [code]: next };
 }
 
 /** Loads a term's sections into `sections`, once; e.g. to say which terms offer a course. */
