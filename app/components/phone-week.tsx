@@ -22,6 +22,24 @@ type Props = {
   inert?: boolean;
 };
 
+/**
+ * Where the week scrolls to show its earliest class (its top `y` px down the grid), or null to stay put: on first
+ * drawing one (`was` is null), and when a class earlier than the last (`was`) arrives above what's in sight. Not while
+ * a tray covers the week (`covered`), which keeps its own class in sight.
+ */
+export function reveal(
+  y: number,
+  scrollTop: number,
+  was: number | null,
+  first: number,
+  covered: boolean,
+) {
+  const top = Math.max(0, y - 12);
+  if (was === null) return top;
+  if (covered || first >= was || top >= scrollTop) return null;
+  return top;
+}
+
 // The week on a phone, B · Scroll: Monday to Friday at once, at least 8am to 8pm, scrolling, with one unlabelled
 // hour past the last so the day runs off the screen. Opens on the first class. Clashing blocks layer like cards.
 export function PhoneWeek({
@@ -35,7 +53,7 @@ export function PhoneWeek({
 }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const scrolled = useRef(false);
+  const shown = useRef<number | null>(null); // the earliest class the week last scrolled for
   const placed = useRef(new Map<string, [number, number]>()); // each block's place, as last drawn
   const [height, setHeight] = useState(0); // the scroller's height; blocks wait for it so they don't glide in at load
 
@@ -53,12 +71,19 @@ export function PhoneWeek({
   const count = (to - from) / 60;
   const at = (m: number) => (m - from) / 60;
 
-  // Opens on the first class, once there is one.
+  // Opens on the first class, once there is one, and scrolls up to a class added above what's in sight.
   useLayoutEffect(() => {
     const s = scroller.current;
-    if (scrolled.current || !height || !s || !events.length) return;
-    s.scrollTop = at(Math.min(...events.map((e) => e.start))) * HOUR - 12;
-    scrolled.current = true;
+    if (!height || !s || !events.length) return;
+    const first = Math.min(...events.map((e) => e.start));
+    const was = shown.current;
+    shown.current = first;
+    const top = reveal(at(first) * HOUR, s.scrollTop, was, first, !!cover);
+    if (top !== null)
+      s.scrollTo({
+        top,
+        behavior: REDUCED || was === null ? "instant" : "smooth",
+      });
   });
 
   // Blocks glide on the compositor (FLIP): one that moves is drawn at its new place at once and slides there, as a
