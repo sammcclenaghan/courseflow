@@ -103,6 +103,18 @@ describe("lowestSections", () => {
 });
 
 describe("clashes", () => {
+  it("rebuilds a week's blocks when its sections reload, not before", () => {
+    expect(blocks(week, sections)[0]).toBe(blocks(week, sections)[0]);
+    const moved: TermSections = {
+      ...sections,
+      STAT260: course("STAT260", [
+        section("A02", "Lecture", [at([2, 3, 5], 1000, 1050)]),
+      ]),
+    };
+    expect(clashes(blocks(week, sections))).toHaveLength(1);
+    expect(clashes(blocks(week, moved))).toEqual([]);
+  });
+
   it("finds the Tuesday clash, to the minute", () => {
     const found = clashes(blocks(week, sections));
     expect(found).toHaveLength(1);

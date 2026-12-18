@@ -3,7 +3,7 @@
 // DOM here, so every rule is tested in plain Node (schedule.test.ts). Days are
 // Banner's, 0 = Sunday … 6 = Saturday; times are minutes after midnight.
 import type { Section, TermSections } from "../catalog/terms.ts";
-import { addDays, weekday } from "./dates.ts";
+import { dayNumber } from "./dates.ts";
 
 /** A course in a week: its picked sections' CRNs and its calendar colour. */
 export type Entry = { code: string; crns: string[]; color: number };
@@ -138,10 +138,15 @@ export function missingTypes(picks: Section[], sections: Section[]): string[] {
   );
 }
 
+/** Each entry's blocks, for the sections they came from: entries never change, so a trial week rebuilds only the one it changed. */
+const built = new WeakMap<Entry, { sections: TermSections; blocks: Block[] }>();
+
 /** Every timed meeting of a week's picked sections. TBA meetings have none. */
 export function blocks(entries: Entry[], sections: TermSections): Block[] {
-  return entries.flatMap((entry) =>
-    picked(entry, sections).flatMap((section) =>
+  return entries.flatMap((entry) => {
+    const hit = built.get(entry);
+    if (hit?.sections === sections) return hit.blocks;
+    const list = picked(entry, sections).flatMap((section) =>
       section.meetings.flatMap(({ days, time, startDate, endDate }) =>
         time
           ? [
@@ -157,8 +162,10 @@ export function blocks(entries: Entry[], sections: TermSections): Block[] {
             ]
           : [],
       ),
-    ),
-  );
+    );
+    built.set(entry, { sections, blocks: list });
+    return list;
+  });
 }
 
 /**
@@ -177,12 +184,20 @@ export const onWeek = (section: Section) =>
 /** Whether a block meets on just one date, like a single evening lab. */
 export const once = (block: Block) => block.startDate === block.endDate;
 
-/** Whether both blocks' date ranges hold a real date that falls on `day`. */
+/** Whether both blocks' date ranges hold a real date that falls on `day`: the first such date is on or before the last shared one. */
 function shareDate(a: Block, b: Block, day: number) {
-  const from = a.startDate > b.startDate ? a.startDate : b.startDate;
-  const to = a.endDate < b.endDate ? a.endDate : b.endDate;
-  return from <= to && addDays(from, (day - weekday(from) + 7) % 7) <= to;
+  const from = dayNumber(a.startDate > b.startDate ? a.startDate : b.startDate);
+  const to = dayNumber(a.endDate < b.endDate ? a.endDate : b.endDate);
+  return from + ((day - ((from + 4) % 7) + 7) % 7) <= to;
 }
+
+/** Whether two blocks could clash: different sections at overlapping times. Cheap, so it goes before any date. */
+const overlap = (a: Block, b: Block) =>
+  a.section.crn !== b.section.crn && a.start < b.end && b.start < a.end;
+
+/** Whether overlapping blocks both meet on `day`, on a real date. */
+const meetOn = (a: Block, b: Block, day: number) =>
+  b.days.includes(day) && shareDate(a, b, day);
 
 /**
  * Every pair of blocks that meet at the same time on a real date. Exact to the
@@ -191,12 +206,13 @@ function shareDate(a: Block, b: Block, day: number) {
  */
 export function clashes(all: Block[]): Clash[] {
   const found: Clash[] = [];
-  for (const [i, a] of all.entries())
-    for (const b of all.slice(i + 1)) {
-      if (a.section.crn === b.section.crn) continue;
-      if (!(a.start < b.end && b.start < a.end)) continue;
+  for (let i = 0; i < all.length; i++)
+    for (let j = i + 1; j < all.length; j++) {
+      const a = all[i];
+      const b = all[j];
+      if (!overlap(a, b)) continue;
       for (const day of a.days)
-        if (b.days.includes(day) && shareDate(a, b, day))
+        if (meetOn(a, b, day))
           found.push({
             a,
             b,
@@ -206,6 +222,20 @@ export function clashes(all: Block[]): Clash[] {
           });
     }
   return found;
+}
+
+/**
+ * Whether any block `mine` picks out clashes with another: what clashes() would find for them, without pairing up
+ * the rest of the week, so trying many sections stays cheap.
+ */
+function touches(all: Block[], mine: (block: Block) => boolean) {
+  return all.some(
+    (a) =>
+      mine(a) &&
+      all.some(
+        (b) => b !== a && overlap(a, b) && a.days.some((d) => meetOn(a, b, d)),
+      ),
+  );
 }
 
 /**
@@ -234,10 +264,9 @@ export function fits(
   code: string,
   type: string,
 ): boolean {
-  const mine = (block: Block) =>
-    block.code === code && block.section.type === type;
-  return !clashes(blocks(entries, sections)).some(
-    ({ a, b }) => mine(a) || mine(b),
+  return !touches(
+    blocks(entries, sections),
+    (block) => block.code === code && block.section.type === type,
   );
 }
 
@@ -325,9 +354,7 @@ export function registration(entries: Entry[], sections: TermSections) {
 
 /** Whether a week is free of clashes involving `code`. */
 const clear = (entries: Entry[], sections: TermSections, code: string) =>
-  !clashes(blocks(entries, sections)).some(
-    ({ a, b }) => a.code === code || b.code === code,
-  );
+  !touches(blocks(entries, sections), (block) => block.code === code);
 
 /**
  * A week with a course added on sections that fit it: the first lecture (in section order) whose link group can be
@@ -398,8 +425,8 @@ export function wouldClash(
   const trial = entries.some((entry) => entry.code === code)
     ? withChoice(entries, code, section, sections)
     : [...entries, { code, crns: [section.crn], color: freeColor(entries) }];
-  return clashes(blocks(trial, sections)).some(
-    ({ a, b }) =>
-      a.section.crn === section.crn || b.section.crn === section.crn,
+  return touches(
+    blocks(trial, sections),
+    (block) => block.section.crn === section.crn,
   );
 }

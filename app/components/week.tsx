@@ -40,19 +40,28 @@ export type WeekEvent = Block & {
  * course, so a swapped section's blocks glide rather than jump.
  */
 export function weekEvents(blocks: Block[], clashes: Clash[]): WeekEvent[][] {
+  const clashing = DAYS.map(() => new Set<Block>()); // each column's blocks in a clash
+  for (const c of clashes) clashing[column(c.day)]?.add(c.a).add(c.b);
   const seen = new Map<string, number>();
-  const events: WeekEvent[] = [];
-  for (const b of blocks.filter((b) => !once(b)))
-    for (const day of b.days.map(column).filter((d) => d >= 0)) {
-      const kind = `${b.code} ${b.section.type}`;
-      const n = seen.get(kind) ?? 0;
-      seen.set(kind, n + 1);
-      const clash = clashes.some(
-        (c) => (c.a === b || c.b === b) && column(c.day) === day,
-      );
-      events.push({ ...b, day, key: `${kind} ${n}`, clash, lane: 0, lanes: 1 });
-    }
-  return DAYS.map((_, d) => lanes(events.filter((e) => e.day === d)));
+  const days: WeekEvent[][] = DAYS.map(() => []);
+  for (const b of blocks)
+    if (!once(b))
+      for (const day of b.days.map(column))
+        if (day >= 0) {
+          const kind = `${b.code} ${b.section.type}`;
+          const n = seen.get(kind) ?? 0;
+          seen.set(kind, n + 1);
+          const clash = clashing[day].has(b);
+          days[day].push({
+            ...b,
+            day,
+            key: `${kind} ${n}`,
+            clash,
+            lane: 0,
+            lanes: 1,
+          });
+        }
+  return days.map(lanes);
 }
 
 /** Overlapping events in a day sit side by side: sets each one's lane and how many lanes its group needs. */

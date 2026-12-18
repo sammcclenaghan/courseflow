@@ -2,16 +2,13 @@
 // shifts a day.
 const parse = (date: string) => new Date(`${date}T00:00:00Z`);
 
-export function addDays(date: string, days: number): string {
-  const next = parse(date);
-  next.setUTCDate(next.getUTCDate() + days);
-  return next.toISOString().slice(0, 10);
-}
-
-/** 0 = Sunday … 6 = Saturday, like a meeting's days. */
-export function weekday(date: string): number {
-  return parse(date).getUTCDay();
-}
+/**
+ * A date as whole days since 1970-01-01, so dates add and compare as plain numbers. That day was a Thursday, so a
+ * day number's weekday (0 = Sunday) is (n + 4) % 7.
+ */
+export const dayNumber = (date: string) =>
+  Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) /
+  86_400_000;
 
 /** "2027-03-22" → "Mon, Mar 22", or "Mar 22" without the weekday. */
 export function formatDate(date: string, withDay = true): string {
