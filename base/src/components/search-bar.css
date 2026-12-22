@@ -1,0 +1,79 @@
+/* The search bar: a search field and a term pill, 44px tall. Content sits 14px inside every pill, the same as a course row. */
+
+.search-bar {
+  --fill: color-mix(in srgb, var(--ink) 4%, var(--ground));
+  --fill-hover: color-mix(in srgb, var(--ink) 7%, var(--ground));
+  --open: calc(100cqw - 52px); /* the open toggle: everything but the 44px round search and the gap */
+  container-type: inline-size; display: flex; gap: 8px; height: 44px;
+  font: 400 16px/normal var(--font); color: var(--ink);
+}
+.search-bar :where(button) { margin: 0; padding: 0; border: 0; outline: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.search-bar [inert] { pointer-events: none; }
+
+/* ── Search field: collapses into a round button while the terms are open ── */
+.search-field { position: relative; flex: 1; min-width: 0; overflow: hidden; border-radius: 22px; background: var(--fill); }
+.search-bar[data-open] .search-field:hover { background: var(--fill-hover); }
+.search-field:focus-within { background: var(--ground); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 15%, var(--ground)); }
+
+.search-text { height: 100%; transition: opacity 150ms ease; }
+.search-bar[data-open] .search-text { opacity: 0; }
+.search-text input {
+  box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 0 14px 0 34px;
+  border: 0; outline: 0; appearance: none; background: none; font: inherit; color: inherit;
+}
+.search-text input::-webkit-search-cancel-button { appearance: none; display: none; }
+
+/* An overlay, not the native placeholder, so the examples can fade in. Each one rises in, holds, and fades out.
+   The field clips it, so it never reflows as the field collapses and grows. */
+.search-example {
+  position: absolute; top: 0; left: 34px; line-height: 44px; white-space: nowrap; color: var(--ink-muted); pointer-events: none;
+  animation: search-example var(--rotate) ease infinite;
+}
+@keyframes search-example {
+  from { opacity: 0; translate: 0 4px; }
+  8%, 92% { opacity: 1; translate: 0 0; }
+  to { opacity: 0; }
+}
+
+/* The lens's ink starts 1px into its box, and the lens (not the handle) is centred on the pill.
+   The box sits at 13px in the field and 15px in the 44px circle, centring the lens; it slides between over the last 4px of the morph. */
+.search-glass { position: absolute; top: 50%; left: clamp(13px, calc(37px - 50%), 15px); translate: 0 -7px; color: var(--ink-muted); pointer-events: none; }
+.search-round { position: absolute; inset: 0; border-radius: 22px; }
+
+/* ── Term: a pill at rest, a segmented toggle of every term when open ── */
+.search-term { position: relative; display: flex; flex: none; overflow: hidden; border-radius: 22px; background: var(--fill); }
+.search-bar:not([data-open]) .search-term:hover { background: var(--fill-hover); }
+.search-term:has(.search-pill:focus-visible) { background: var(--ground); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 15%, var(--ground)); }
+
+.search-pill, .search-segments { transition: opacity 150ms ease; }
+.search-bar[data-open] .search-pill, .search-bar:not([data-open]) .search-segments { opacity: 0; }
+
+/* The chevron's ink spans 2–10px of its box, so its right edge sits 14px in and 8px clears the label. */
+.search-pill { position: relative; flex: none; padding: 0 30px 0 14px; white-space: nowrap; }
+.search-chevron { position: absolute; top: 50%; right: 12px; translate: 0 -50%; color: var(--ink-muted); }
+
+/* Laid out at the open width from the start, so the labels never reflow as the pill grows.
+   14px, so the longest full label (Summer 2027, 93px) fits a third of a 352px row's toggle (98px). */
+.search-segments {
+  position: absolute; inset-block: 0; left: 0; box-sizing: border-box; width: var(--open); padding: 3px; font-size: 14px;
+  display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+}
+.search-segments button { position: relative; border-radius: 19px; white-space: nowrap; color: var(--ink-muted); transition: color 200ms ease; }
+.search-segments button[aria-checked="true"] { color: var(--ink); }
+.search-segments button[aria-checked="false"]:hover { background: var(--fill-hover); }
+.search-segments button:focus-visible { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 15%, var(--ground)); }
+
+/* The thumb spans from segment --l to segment --r; the two edges animate apart to stretch it. */
+.search-thumb {
+  --l: 0; --r: 0;
+  position: absolute; inset-block: 3px; border-radius: 19px; background: #fff;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 8%, transparent);
+  left: calc(3px + (100% - 6px) * var(--l) / var(--n));
+  right: calc(3px + (100% - 6px) * (var(--n) - 1 - var(--r)) / var(--n));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-text, .search-pill, .search-segments, .search-segments button { transition: none; }
+  .search-example { animation-name: search-example-still; } /* still swaps on each iteration, without moving */
+}
+@keyframes search-example-still { to { opacity: 1; } }

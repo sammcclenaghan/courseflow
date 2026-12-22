@@ -1,0 +1,44 @@
+/* Signals lab: one course carries signals in a short list, four treatments side by side. */
+
+.signals-lab { padding: 32px 40px 64px; width: max-content; }
+
+/* ── Panel: the course and its signals (lab chrome, not a decision) ── */
+.panel { display: flex; flex-wrap: wrap; gap: 12px 32px; max-width: 1200px; margin-bottom: 40px; font: 400 14px/20px var(--font); color: var(--ink-body); }
+.group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.family { color: var(--ink-muted); }
+.panel select { font: inherit; color: var(--ink); max-width: 320px; }
+.toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.toggle input { margin: 0; accent-color: var(--ink); }
+
+/* ── Columns: each one a sidebar, its list bleeding 14px past the content edge ── */
+.columns { display: flex; gap: 32px; }
+.column { box-sizing: border-box; width: 380px; padding-inline: 20px; }
+.column .course-list { margin-inline: -14px; }
+.column-label { margin: 0 0 8px; font: 400 13px/20px var(--font); color: var(--ink-muted); }
+
+/* ── The row: code and signals share one 20px line; the code never shrinks ── */
+.code-line, .signal-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.code-line .course-code { flex: none; }
+.signal-line { gap: 12px; } /* D · feeeed label: a line above the code saying why the course is here */
+
+/* ── A signal: glyph and words in its family colour, the row's own type at weight 550 ── */
+.you { --c: var(--you); }
+.you[data-id="week"] { --c: var(--week); }
+.heads { --c: var(--heads); }
+.discovery { --c: var(--discovery); }
+
+.signal { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font: 550 var(--signal-size)/20px var(--font); color: var(--c); }
+.glyph { flex: none; }
+.words { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.why { font-weight: 400; color: var(--ink-muted); }
+.more { flex: none; font: 400 var(--signal-size)/20px var(--font); color: var(--ink-muted); }
+
+/* A · Solid chip: the family colour as a fill, white on top. 20px, so the code's line never grows. */
+.solid, .tint { height: 20px; padding: 0 8px 0 6px; border-radius: 10px; }
+.solid { background: var(--c); color: #fff; }
+/* B · Bold tint: full-strength colour on a deliberate tint of itself. */
+.tint { background: color-mix(in srgb, var(--c) var(--strength), var(--ground)); }
+/* C · Inline word: no container. Dropped so its baseline meets the code's (Inter's baseline sits 0.363em below the middle). */
+.code-line .inline { margin-left: 2px; translate: 0 calc(0.363 * (17px - var(--signal-size))); }
+.code-line .inline + .inline { margin-left: 6px; }
+.code-line .inline ~ .more { translate: 0 calc(0.363 * (17px - var(--signal-size))); }

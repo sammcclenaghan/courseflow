@@ -1,0 +1,33 @@
+/* Chips lab: the nine glossy signal chips, each with an icon and a hover moment. */
+
+.chips-lab { padding: 32px 40px 64px; }
+.label { margin: 0 0 8px; font: 400 13px/20px var(--font); color: var(--ink-muted); }
+
+/* ── Gallery: the nine chips by family, then the same again at 2× ── */
+.gallery { display: flex; flex-wrap: wrap; gap: 16px 40px; margin-bottom: 32px; }
+.chips { display: flex; flex-wrap: wrap; gap: 12px; }
+.zoomed { zoom: 2; margin-bottom: 24px; }
+
+/* ── The real list: a 380px sidebar, rows bleeding 14px past its content edge ── */
+.sidebar { box-sizing: border-box; width: 380px; padding-inline: 20px; }
+.sidebar .course-list { margin-inline: -14px; }
+.code-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.code-line .course-code { flex: none; }
+.at-end .code-line { justify-content: space-between; }
+
+/* ── The chip: a 20px glossy pill, everything mixed from its family hue ── */
+.you { --c: var(--you); }
+.heads { --c: var(--heads); }
+.discovery { --c: var(--discovery); }
+
+.chip { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 20px; padding: 0 8px 0 6px; border-radius: 10px;
+  white-space: nowrap; font: 600 13px/20px var(--font); color: color-mix(in srgb, var(--c) 45%, black);
+  background: linear-gradient(color-mix(in srgb, var(--c) var(--gloss-top), white), color-mix(in srgb, var(--c) var(--gloss-bottom), white));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / var(--gloss-line)), inset 0 0 0 0.5px color-mix(in srgb, var(--c) 35%, transparent); }
+
+/* ── Icons: 14px, parts free to move past the box. Rest states live here; motion hands back to them. ── */
+.icon { flex: none; overflow: visible; }
+.icon [data-part] { transform-box: fill-box; transform-origin: center; }
+.icon .from-base { transform-origin: 50% 100% !important; } /* motion writes a centre origin inline */
+.icon .hidden { opacity: 0; }
+.icon .popped { transform: scale(0); }

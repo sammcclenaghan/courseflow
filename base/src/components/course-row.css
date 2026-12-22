@@ -1,0 +1,12 @@
+/* The course row, tuned in the lab. No card: rows sit on the ground and a soft fill shows on hover. */
+
+.course-list { display: grid; margin: 0; padding: 0; list-style: none; }
+
+.course-row { all: unset; box-sizing: border-box; display: grid; width: 100%; padding: 14px; border-radius: 10px; cursor: pointer;
+  transition: background-color 100ms ease; }
+.course-row:hover { background: color-mix(in srgb, var(--ink) 4%, var(--ground)); }
+.course-row:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+.course-code, .course-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.course-code { font: 550 17px/20px var(--font); color: var(--ink); }
+.course-title { font: 400 15px/20px var(--font); color: var(--ink-body); }

@@ -1,0 +1,14 @@
+/* Week lab: the week beside a 380px sidebar, the way the app will hold it. One surface, no line between them. */
+
+.week-lab { display: flex; height: 100dvh; }
+
+.sidebar { box-sizing: border-box; flex: none; width: 380px; overflow: hidden auto; padding: 20px; }
+.sidebar .course-list { margin: 12px -14px 0; } /* the bleed: row text hangs on the search's text line */
+
+/* The week's 44px day names sit level with the 44px search bar. */
+.calendar { flex: 1; min-width: 0; overflow: auto; padding: 20px 20px 20px 0; }
+
+/* Lab chrome, not a design element: replays the last course's landing. */
+.replay { all: unset; margin-left: 65px; font: 400 13px/20px var(--font); color: var(--ink-muted); cursor: pointer; }
+.replay:hover { color: var(--ink); }
+.replay:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 2px; }

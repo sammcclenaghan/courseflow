@@ -1,0 +1,9 @@
+/* Search bar lab: the bar alone, in a sidebar's column. */
+
+.search-lab { width: 352px; padding: 32px 24px; }
+
+/* Lab guide, not a decision: where a 380px sidebar would end (24px in, less its 14px padding, plus 380). */
+.search-lab::after {
+  content: ""; position: fixed; inset-block: 0; left: 390px; pointer-events: none;
+  border-left: 1px solid color-mix(in srgb, var(--ink) 6%, var(--ground));
+}

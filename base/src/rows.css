@@ -1,0 +1,36 @@
+/* Course row experiments: four variants side by side. */
+
+/* ── Page ── */
+.rows { display: flex; gap: 32px; padding: 32px 24px; }
+.rows-col { width: 380px; flex: none; }
+.rows-label { margin: 0 0 12px; font: 500 12px/16px var(--font); color: color-mix(in srgb, var(--ink) 45%, var(--ground)); }
+
+/* ── Shared row reset ── */
+.a-list, .b-list, .c-list, .d-list { margin: 0; padding: 0; list-style: none; }
+.a-row, .b-row, .c-row, .d-row {
+  all: unset; box-sizing: border-box; display: grid; width: 100%; cursor: pointer;
+  transition: background-color 100ms ease;
+}
+:is(.a-row, .b-row, .c-row, .d-row):hover { background: color-mix(in srgb, var(--ink) 5%, var(--ground)); }
+:is(.a-row, .b-row, .c-row, .d-row):focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+:is(.a-title, .b-title, .c-title, .d-title, .a-code, .b-code, .c-code, .d-code) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── A · Amie ── */
+.a-row { padding: 12px 14px; border-radius: 12px; }
+.a-title { font: 600 16px/22px var(--font); }
+.a-code { font: 400 14px/20px var(--font); color: color-mix(in srgb, var(--ink) 55%, var(--ground)); }
+
+/* ── B · Family ── */
+.b-row { padding: 14px 16px; border-radius: 14px; }
+.b-title { font: 500 17px/24px var(--font); letter-spacing: -0.01em; }
+.b-code { font: 400 15px/22px var(--font); color: color-mix(in srgb, var(--ink) 55%, var(--ground)); }
+
+/* ── C · Compact ── */
+.c-row { padding: 8px 10px; border-radius: 8px; }
+.c-title { font: 500 15px/20px var(--font); }
+.c-code { font: 400 13px/18px var(--font); color: color-mix(in srgb, var(--ink) 55%, var(--ground)); }
+
+/* ── D · Code first ── */
+.d-row { gap: 2px; padding: 12px 14px; border-radius: 12px; }
+.d-code { font: 500 13px/18px var(--font); color: color-mix(in srgb, var(--ink) 55%, var(--ground)); }
+.d-title { font: 600 16px/22px var(--font); }

@@ -1,0 +1,24 @@
+/* Course row lab: code above title, every value set from the DialKit panel. */
+
+/* ── Row ── */
+.course-list { display: grid; gap: var(--row-gap); width: var(--width); margin: 0; padding: 0; list-style: none; }
+.course-row {
+  all: unset; box-sizing: border-box; display: grid; width: 100%; cursor: pointer;
+  padding: var(--pad-y) var(--pad-x); border-radius: var(--radius);
+  transition: background-color 100ms ease;
+}
+.course-row:hover { background: color-mix(in srgb, var(--ink) var(--hover), var(--ground)); }
+.course-row:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.course-code, .course-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.course-code {
+  font: var(--code-weight) var(--code-size)/var(--code-line) var(--font); letter-spacing: var(--code-tracking);
+  color: color-mix(in srgb, var(--ink) var(--code-grey), var(--ground));
+}
+.course-title {
+  margin-top: var(--gap);
+  font: var(--title-weight) var(--title-size)/var(--title-line) var(--font); letter-spacing: var(--title-tracking);
+  color: color-mix(in srgb, var(--ink) var(--title-grey), var(--ground));
+}
+
+/* ── Page ── */
+.lab { padding: 32px 24px; }

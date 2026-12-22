@@ -1,0 +1,48 @@
+/* Sidebar lab: a search box over the course list, every value set from the DialKit panel. */
+
+/* ── Type: Allo, Josh Puckett's rounded font, to try against Inter. Roundness is its ROND axis (Inter ignores it). ── */
+@font-face { font-family: "Allo"; src: url("/fonts/Allo.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+.sidebar, .sidebar *, .sidebar .search input { font-variation-settings: "ROND" var(--rond); } /* the input's font shorthand would reset it */
+
+/* ── Sidebar ── */
+.sidebar {
+  box-sizing: border-box; width: var(--width); height: 100dvh; overflow: hidden auto;
+  padding: 0 var(--pad-x) var(--pad-top); background: var(--ground);
+  border-right: 1px solid color-mix(in srgb, var(--ink) 8%, var(--ground)); /* lab guide, not a decision */
+}
+/* The bleed: the list and the search reach out by the row's padding, so shapes share an outer line and text sits on the inner one. */
+.sidebar .course-list { margin-inline: var(--bleed); }
+
+/* ── Search: pinned, with its top padding and gap, across the full width so rows scroll under it ──
+   Two pills on one line: the search field, and the term it searches in.
+   Content sits 14px inside every pill, the same as a row, so the glass and the codes share one line. */
+.search {
+  position: sticky; top: 0; z-index: 1; display: flex; gap: 8px;
+  margin-inline: calc(-1 * var(--pad-x)); padding: var(--pad-top) calc(var(--pad-x) + var(--bleed)) var(--gap); background: var(--ground);
+}
+.search :is(input, select) {
+  box-sizing: border-box; height: var(--search-height); margin: 0; border: 0; outline: 0; appearance: none;
+  border-radius: calc(var(--search-height) / 2); background: color-mix(in srgb, var(--ink) var(--search-fill), var(--ground));
+  font: 400 var(--search-size)/normal var(--font); color: var(--ink);
+}
+.search :is(input, select):focus-visible { background: var(--ground); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 15%, var(--ground)); }
+.search svg { position: absolute; top: 50%; color: var(--ink-muted); pointer-events: none; }
+
+.field { position: relative; flex: 1; min-width: 0; }
+.field input { width: 100%; padding: 0 14px 0 var(--text-start); }
+.field input::placeholder { color: var(--ink-muted); opacity: 1; }
+.field input::-webkit-search-cancel-button { appearance: none; display: none; }
+/* The lens's ink starts 1px into its box, so the box sits at 13px; the lens (not the handle) is centred on the pill. */
+.glass { display: var(--icon); left: 13px; translate: 0 -7px; }
+
+.term { position: relative; flex: none; }
+.term select { padding: 0 30px 0 14px; cursor: pointer; }
+.term select:hover { background: color-mix(in srgb, var(--ink) calc(var(--search-fill) + 3%), var(--ground)); }
+/* The chevron's ink spans 2–10px of its box, so its right edge sits 14px in, mirroring the text on the left. */
+.chevron { right: 12px; translate: 0 -50%; }
+
+/* ── Guide: the line all text should hang off ── */
+.guide {
+  display: var(--guide); position: fixed; inset-block: 0; left: var(--pad-x); z-index: 2;
+  border-left: 1px dashed color-mix(in srgb, var(--ink) 25%, transparent); pointer-events: none;
+}
