@@ -27,13 +27,16 @@ const weekLabel = (mon: Date) => { const fri = addDays(mon, 4); return `${month(
 const thisWeek = (term: string) => Math.min(TERMS[term][1] - 1, Math.max(0, Math.floor((Date.now() - mondayOf(term, 0).getTime()) / (7 * 864e5))))
 /** The first colour no course on this list has, so a term never repeats one while another is free. */
 const freeTone = (list: Added[]) => { const used = list.map(a => a.tone % TONES.length); return [...TONES.keys()].find(i => !used.includes(i)) ?? list.length % TONES.length }
+/** Course colours, from base's week: blue, green, orange, purple, pink, yellow, teal, then a grey (`event` in index.css mixes them). */
 const TONES = [
-  'bg-course-blue text-white',
-  'bg-course-green text-white',
-  'bg-course-orange text-white',
-  'bg-course-purple text-white',
-  'bg-course-pink text-white',
-  'bg-course-teal text-white',
+  'event [--h:245]',
+  'event [--h:155]',
+  'event [--h:55]',
+  'event [--h:300]',
+  'event [--h:355]',
+  'event [--h:98] [--c:1.35] [--dl:0.06]', // yellow sits lighter, or it turns mustard
+  'event [--h:195]',
+  'event [--h:262] [--c:0.25]',
 ]
 /** A section being previewed: grey with soft dashes, so it reads as "not yet yours" whatever the course's colour. */
 const PREVIEW = 'bg-[#f0f0f0] bg-dashed text-foreground/65'
@@ -142,7 +145,7 @@ export function App() {
       : only ? blocks(a.code, Object.fromEntries(Object.entries(a.picks).filter(([k]) => k !== only)), tone(a), false) : []),
     ...(picking && previewPicks ? blocks(picking.code, only ? { [only]: previewPicks[only] } : previewPicks, PREVIEW, true) : []),
   ]
-  // The pop runs across the week, a beat apart, Monday first.
+  // Just landed: numbered across the week, so each block's drops fly at their own angles.
   events.filter(e => pop && !e.preview && e.course === pop.code && pop.sections.includes(e.section))
     .sort((a, b) => a.day - b.day || a.start - b.start).forEach((e, i) => { e.pop = i })
 
@@ -686,6 +689,29 @@ function place(events: Block[], gap: number) {
   }))
 }
 
+/** Seven drops around a block: an angle and size each, uneven so they read as a splash. */
+const DROPS = [[8, 18], [52, 12], [97, 16], [150, 20], [205, 11], [251, 15], [312, 13]]
+
+/** A section landing: its colour floods in, the block swells and settles, and drops fly out from behind it (index.css, land-*). */
+function Landing({ e, style, small }: { e: Block; style: React.CSSProperties; small?: boolean }) {
+  const size = small ? 0.7 : 1
+  return (
+    <div aria-hidden style={style} className="pointer-events-none absolute motion-reduce:hidden">
+      {DROPS.map(([angle, d], i) => {
+        const a = (angle + e.pop! * 40) * Math.PI / 180, x = Math.cos(a), y = Math.sin(a)
+        const edge = 50 / Math.max(Math.abs(x), Math.abs(y)) // from the centre to the block's edge, in % of its sides
+        return <span key={i} className={cn('land-drop absolute rounded-pill', e.tone)} style={{
+          left: `${50 + x * edge}%`, top: `${50 + y * edge}%`, width: d * size, height: d * size,
+          '--dx': `${x * 22 * size}px`, '--dy': `${y * 22 * size}px`, // as far out as it starts in
+        } as React.CSSProperties} />
+      })}
+      <div className="land-swell absolute inset-0 rounded-[6px] bg-[#f0f0f0]">
+        <div className={cn('land-flood absolute inset-0 rounded-[6px]', e.tone)} />
+      </div>
+    </div>
+  )
+}
+
 /** A conflict, named: the day and overlap, then each side with a way to change it. */
 function ConflictCard({ day, run, change, fits, adding, onClose }: {
   day: number; run: Block[]; change: (course: string, type: string) => void; fits: (course: string, type: string) => boolean
@@ -781,14 +807,14 @@ function Calendar({ term, week, setWeek, events, change, fits, edit, adding }: {
           </Popover>
         </div>
       </header>
-      <div className="grid min-h-0 flex-1 grid-cols-[3.25rem_repeat(5,minmax(0,1fr))] grid-rows-[auto_minmax(0,1fr)] border-t-(length:--border-width) border-border">
+      <div className="grid min-h-0 flex-1 overflow-x-clip grid-cols-[3.25rem_repeat(5,minmax(0,1fr))] grid-rows-[auto_minmax(0,1fr)] border-t-(length:--border-width) border-border">
         <div />
         {DAYS.map((d, i) => {
           const date = addDays(monday, i)
           const now = date.toDateString() === today
           return (
-            <div key={d} className="flex h-14 items-center gap-1 border-l-(length:--border-width) border-border pl-[calc(--spacing(2.5)+5px)] text-axis whitespace-nowrap">
-              {/* As on the phone: small, and starting where the class names below it start (gap 4px + card border + its padding). */}
+            <div key={d} className="flex h-14 items-center gap-1 border-l-(length:--border-width) border-border pl-[12px] text-axis whitespace-nowrap">
+              {/* As on the phone: small, and starting where the class names below it start (gap 4px + its padding). */}
               <span className={now ? 'font-medium' : 'text-muted-foreground'}>{d}</span>
               <span className="font-strong tabular-nums">{date.getDate()}</span>
             </div>
@@ -804,44 +830,43 @@ function Calendar({ term, week, setWeek, events, change, fits, edit, adding }: {
           ))}
         </div>
         {DAYS.map((d, day) => (
-          <div key={d} className="relative flex flex-col overflow-hidden border-t-(length:--border-width) border-l-(length:--border-width) border-border">
+          <div key={d} className={cn('relative flex flex-col border-t-(length:--border-width) border-l-(length:--border-width) border-border', placed[day].some(p => p.e.pop !== undefined) ? 'z-1 overflow-y-clip' : 'overflow-hidden')}>
             {HOURS.map(h => <div key={h} className="flex-1 border-t-(length:--border-width) border-border first:border-t-0" />)}
+            {placed[day].map(({ e, style }) => e.pop !== undefined && <Landing key={`${e.key}-land`} e={e} style={style} />)}
             {placed[day].map(({ e, i, run, conflict, style }) => {
               const look = cn(
-                '@container absolute flex flex-col overflow-hidden rounded-lg border-(length:--border-width) border-transparent px-2.5 py-1.5 text-left transition-[background-color,color,filter,translate,scale] ease-sheet',
-                e.pop !== undefined ? 'anim-colour-pop' : 'anim-swap',
+                '@container absolute flex flex-col overflow-hidden rounded-[6px] px-[8px] py-[4px] text-left transition-[background-color,color,filter,translate,scale] ease-sheet',
+                e.pop !== undefined ? 'anim-land' : 'anim-swap',
                 e.tone,
-                e.preview && 'rounded-[0.625rem]', // the dashes are drawn at a 10px corner
                 e.preview && !conflict && 'z-1',
-                i > 0 && 'ring-2 ring-background',
+                i > 0 && (e.preview ? 'ring-2 ring-background' : '[--over:2px]'),
               )
               const body = (
                 <>
                   {/* Lines keep their height and the card clips what doesn't fit: a 50-minute card shows two. */}
-                  <span className="shrink-0 truncate text-base leading-6 font-strong">
+                  <span className="event-code shrink-0 truncate">
                     {e.code}<span className={cn(conflict && '@max-[9rem]:hidden')}> {e.section}</span>
                   </span>
                   {/* The picker's Conflict tag sits under the code, at the card's start, so it shows even when a later card covers the rest. */}
                   {conflict && (
-                    <Badge variant="destructive" className="shrink-0 bg-background py-0 leading-5">
+                    <Badge variant="destructive" className="shrink-0 bg-background py-0 text-[12px] leading-4">
                       <Icon name="warning" /><span className="@max-[7.5rem]:sr-only">Conflict</span>
                     </Badge>
                   )}
                   {/* A short conflicting card has room for the code and the tag only; its time is in the conflict card. */}
-                  {!(conflict && e.end - e.start < 60) && <span className="shrink-0 truncate text-base leading-6 opacity-85">{span(e.start, e.end)}</span>}
+                  {!(conflict && e.end - e.start < 60) && <span className="event-meta shrink-0 truncate"><span className="@max-[172px]:hidden">{e.type} · </span>{span(e.start, e.end)}</span>}
                 </>
               )
-              const at = { ...style, '--pop-at': e.pop } as React.CSSProperties
               // A class is a button that changes its section; not while a course is being added, and not a preview.
               // (Always a button, so it isn't remounted, and re-faded, when an add starts or ends.)
               const live = !adding && !e.preview
               if (!conflict) return (
-                <button key={e.key} style={at} tabIndex={live ? 0 : -1} aria-disabled={!live || undefined} aria-label={`${e.code} ${e.type} ${e.section}, ${WEEKDAYS[day]} ${span(e.start, e.end)}`} onClick={() => live && edit(e.course, e.type)} className={cn(look, 'focus-ring', live ? 'interactive cursor-pointer hover:brightness-95' : 'cursor-default')}>{body}</button>
+                <button key={e.key} style={style} tabIndex={live ? 0 : -1} aria-disabled={!live || undefined} aria-label={`${e.code} ${e.type} ${e.section}, ${WEEKDAYS[day]} ${span(e.start, e.end)}`} onClick={() => live && edit(e.course, e.type)} className={cn(look, 'focus-ring', live ? 'interactive cursor-pointer hover:brightness-95' : 'cursor-default')}>{body}</button>
               )
               // A conflicting block opens a card naming both sides, with a way to change each.
               return (
                 <Popover key={e.key} open={card === e.key} onOpenChange={o => setCard(o ? e.key : null)}>
-                  <PopoverTrigger render={<button style={at} aria-label={`Conflict, ${WEEKDAYS[day]}: ${run.map(x => `${x.code} ${x.type} ${x.section}`).join('; ')}`} className={cn(look, 'interactive focus-ring cursor-pointer hover:brightness-95')} />}>{body}</PopoverTrigger>
+                  <PopoverTrigger render={<button style={style} aria-label={`Conflict, ${WEEKDAYS[day]}: ${run.map(x => `${x.code} ${x.type} ${x.section}`).join('; ')}`} className={cn(look, 'interactive focus-ring cursor-pointer hover:brightness-95')} />}>{body}</PopoverTrigger>
                   <PopoverContent side="bottom" align="start" sideOffset={6} className="flex w-84 flex-col gap-3 rounded-xl! border-transparent! p-3! shadow-ui-lg">
                     <ConflictCard day={day} run={run} fits={fits} adding={adding} change={(c, t) => { setCard(null); change(c, t) }} />
                   </PopoverContent>
@@ -928,10 +953,10 @@ function PhoneCalendar({ term, setTerm, week, setWeek, events, change, fits, edi
   useLayoutEffect(() => {
     const ctx = document.createElement('canvas').getContext('2d')!
     scroller.current?.querySelectorAll<HTMLElement>('[data-code]').forEach(s => {
-      s.classList.remove('text-[0.6875rem]')
+      s.classList.remove('text-[0.6875rem]!')
       ctx.font = getComputedStyle(s).font
       ctx.letterSpacing = getComputedStyle(s).letterSpacing
-      if (ctx.measureText(s.textContent!).width > s.getBoundingClientRect().width) s.classList.add('text-[0.6875rem]') // the span stretches to the card's inner width
+      if (ctx.measureText(s.textContent!).width > s.getBoundingClientRect().width) s.classList.add('text-[0.6875rem]!') // the span stretches to the card's inner width
     })
   })
 
@@ -1045,7 +1070,7 @@ function PhoneCalendar({ term, setTerm, week, setWeek, events, change, fits, edi
           })}
         </div>
         {/* A fixed 5rem an hour, scrolling. */}
-        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div ref={scroller} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
           <div style={{ height: `${ROWS.length * 5}rem` }} className="relative grid grid-cols-[3rem_repeat(5,minmax(0,1fr))]">
             {/* Hour lines run under the times too, like a ruled page; each time hangs just below its line. */}
             <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 left-[0.5rem] flex flex-col">
@@ -1060,9 +1085,12 @@ function PhoneCalendar({ term, setTerm, week, setWeek, events, change, fits, edi
               ))}
             </div>
             {DAYS.map((d, day) => (
-              <div key={d} className="relative border-l-(length:--border-width) border-border/50">
+              <div key={d} className={cn('relative border-l-(length:--border-width) border-border/50', placed[day].some(p => p.e.pop !== undefined) && 'z-1')}>
                 {/* Classes are placed on 8 AM – 8 PM; the 7 AM hour sits above, 8 – 10 PM below. */}
                 <div className="absolute inset-x-0 top-[5rem] bottom-[10rem]">
+                {placed[day].map(({ e, conflict, style }) => e.pop !== undefined && !conflict && (
+                  <Landing key={`${e.key}-land`} small e={e} style={{ ...style, top: `calc(${style.top} + 1.5px)`, height: `calc(${style.height} - 3px)` }} />
+                ))}
                 {placed[day].map(({ e, i, run, conflict, style }) => {
                   // A conflict is one card: both codes on it and a red mark on its corner. Its later meetings draw nothing.
                   if (conflict && i > 0) return null
@@ -1073,7 +1101,7 @@ function PhoneCalendar({ term, setTerm, week, setWeek, events, change, fits, edi
                   return (
                     <button
                       key={e.key}
-                      style={{ ...box, '--pop-at': e.pop } as React.CSSProperties}
+                      style={box}
                       tabIndex={conflict || (!adding && !e.preview) ? 0 : -1}
                       aria-label={conflict
                         ? `Conflict, ${WEEKDAYS[day]}: ${run.map(x => `${x.code} ${x.type} ${x.section}, ${span(x.start, x.end)}`).join('; ')}`
@@ -1085,8 +1113,8 @@ function PhoneCalendar({ term, setTerm, week, setWeek, events, change, fits, edi
                       }}
                       className={cn(
                         // Two lines on purpose: the course code whole, then its section. A preview is dashed.
-                        'absolute flex flex-col rounded-[0.625rem] border-(length:--border-width) border-transparent px-[0.25rem] py-[0.375rem] text-left text-axis leading-4',
-                        e.pop !== undefined && !conflict ? 'anim-colour-pop' : 'anim-swap',
+                        'absolute flex flex-col rounded-[6px] px-[4px] py-[4px] text-left',
+                        e.pop !== undefined && !conflict ? 'anim-land' : 'anim-swap',
                         'interactive transition-[opacity,scale,box-shadow,background-color,color] ease-sheet',
                         conflict ? 'bg-conflict text-white' : cn('overflow-hidden', e.tone),
                         preview && 'z-1',
@@ -1098,15 +1126,15 @@ function PhoneCalendar({ term, setTerm, week, setWeek, events, change, fits, edi
                         <>
                           <span className="flex min-w-0 flex-col overflow-hidden">
                             {new Set(run.map(x => x.code)).size === 1 // a course's own sections meeting at once: name it once, then the sections
-                              ? <><span data-code className="truncate font-strong tracking-[-0.01em]">{run[0].code}</span><span className="truncate font-medium opacity-80">{run.map(x => x.section).join(' · ')}</span></>
-                              : run.map(x => <span key={x.key} data-code className="truncate font-strong tracking-[-0.01em]">{x.code}</span>)}
+                              ? <><span data-code className="event-code truncate text-[12px] tracking-[-0.01em]">{run[0].code}</span><span className="event-meta truncate">{run.map(x => x.section).join(' · ')}</span></>
+                              : run.map(x => <span key={x.key} data-code className="event-code truncate text-[12px] tracking-[-0.01em]">{x.code}</span>)}
                           </span>
                           <span aria-hidden className="absolute -top-[0.6875rem] -right-1 flex size-4.5 items-center justify-center rounded-pill bg-background text-[0.6875rem] font-bold text-conflict shadow-ui-sm">!</span>
                         </>
                       ) : (
                         <>
-                          <span data-code className="truncate font-strong tracking-[-0.01em]">{e.code}</span>
-                          <span className="truncate font-medium opacity-80">{e.section}</span>
+                          <span data-code className="event-code truncate text-[12px] tracking-[-0.01em]">{e.code}</span>
+                          <span className="event-meta truncate">{e.section}</span>
                         </>
                       )}
                     </button>

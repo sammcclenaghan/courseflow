@@ -1,26 +1,32 @@
 @import "tailwindcss";
 @import "../gui/theme.css";
 
-/* Course colours on the calendar: Family's rich solids (its wallet colours) with white text. Red is left for conflicts. */
+/* Red is left for conflicts. */
 :root, .dark {
-  /* Even brightness (OKLCH L ~0.66, chroma ~0.155): bright and fun, a step below Family's full richness. No yellow (it turns
-     mustard under white text) and nothing darkened (it goes drab). To soften, ease chroma evenly; never darken one hue. */
-  --course-blue: #4d91ed; --course-green: #3eb061; --course-orange: #e67d32; --course-purple: #a376de; --course-pink: #d76397; --course-teal: #21abb8;
   --conflict: #d95757; /* a deeper rose red than the UI's warning red, so it never reads as the orange course */
   --destructive: var(--conflict); /* one red for conflict: the picker's tags and the calendar agree */
 }
-@theme inline {
-  --color-course-blue: var(--course-blue); --color-course-green: var(--course-green); --color-course-orange: var(--course-orange);
-  --color-course-purple: var(--course-purple); --color-course-pink: var(--course-pink); --color-course-teal: var(--course-teal);
-  --color-conflict: var(--conflict);
+@theme inline { --color-conflict: var(--conflict); }
+
+/* A class on the calendar, from the week in base (base/src/components/week.css): a bright, soft fill with deep text of its
+   own hue, both mixed in oklch, and a hairline ring in that hue. Its colour is a hue --h, a chroma scale --c and a
+   lightness lift --dl (App.tsx's TONES). --over is the page-coloured edge a later card in a conflict wears. */
+@utility event {
+  background-color: oklch(calc(0.87 + var(--dl, 0)) calc(0.095 * var(--c, 1)) var(--h));
+  color: oklch(0.32 calc(0.1 * var(--c, 1)) var(--h));
+  box-shadow: inset 0 0 0 1px oklch(0.32 calc(0.1 * var(--c, 1)) var(--h) / 0.08), 0 0 0 var(--over, 0px) var(--color-background);
 }
+/* A class's two lines: its code, then a quieter one. */
+@utility event-code { font-size: 13px; line-height: 16px; font-weight: 550; }
+@utility event-meta { font-size: 12px; line-height: 16px; font-weight: 420; font-variant-numeric: tabular-nums; opacity: 0.85; }
+
 /* A section being previewed: grey, edged in soft rounded dashes (a border can't round its dashes; an SVG stroke can). */
 @utility bg-dashed {
-  /* One image over the whole box, border included, so the dashes sit on the edge and round with the 10px corners. */
+  /* One image over the whole box, border included, so the dashes sit on the edge and round with the 6px corners. */
   background-origin: border-box; background-repeat: no-repeat;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='100%25' height='100%25' rx='10' fill='none' stroke='%23a8a8a8' stroke-width='3.5' stroke-dasharray='1.5 7' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='100%25' height='100%25' rx='6' fill='none' stroke='%23a8a8a8' stroke-width='3.5' stroke-dasharray='1.5 7' stroke-linecap='round'/%3E%3C/svg%3E");
   /* On the conflict red, translucent white dashes. */
-  &.bg-conflict { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='100%25' height='100%25' rx='10' fill='none' stroke='%23fff' stroke-opacity='.7' stroke-width='3.5' stroke-dasharray='1.5 7' stroke-linecap='round'/%3E%3C/svg%3E"); }
+  &.bg-conflict { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='100%25' height='100%25' rx='6' fill='none' stroke='%23fff' stroke-opacity='.7' stroke-width='3.5' stroke-dasharray='1.5 7' stroke-linecap='round'/%3E%3C/svg%3E"); }
 }
 
 /* One text size everywhere (15px), components included: hierarchy comes from weight and colour. */
@@ -73,16 +79,32 @@ html { -webkit-tap-highlight-color: transparent; }
 /* The phone sheet's height and the calendar above it move on the same curve. */
 @utility ease-sheet { transition-duration: calc(var(--dur-overlay) * 1.75); transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1); }
 
-/* Sections just put on the schedule pop from the preview's grey into their colour, like Lochie Axon's badge for Family:
-   the colour floods in with a brief brightening and a small swell, a beat apart across the week (--pop-at is the order). */
-@keyframes colour-pop {
-  0% { background-color: #f0f0f0; color: color-mix(in oklab, var(--color-foreground) 65%, transparent); filter: brightness(1) saturate(1); }
-  45% { scale: 1.06; filter: brightness(1.12) saturate(1.15); }
-  100% { scale: 1; filter: none; }
+/* Sections just put on the schedule land like a colour in Family's picker (family-color-picker.vercel.app; its timings, from
+   its GSAP code, a quarter faster): the course's colour floods the preview's grey from the centre, the block swells and settles on an elastic,
+   and seven drops of the colour fly out from behind it. Every block lands at once.
+   App.tsx's Landing draws the moving block and drops behind the real one, whose text holds still, as the picker's icon does. */
+:root {
+  --ease-out-2: cubic-bezier(0.333, 1, 0.667, 1); /* GSAP power2.out */
+  --ease-elastic: linear(0, 0.303, 0.589, 0.818, 0.976, 1.07, 1.11, 1.115, 1.098, 1.072, 1.046, 1.023, 1.007, 0.997, 0.991, 0.99, 0.991, 0.993, 0.995, 0.997, 0.999, 1, 1.001, 1.001, 1); /* elastic.out(1, 0.7) */
 }
+@keyframes land-flood { from { clip-path: circle(0% at 50% 50%); } to { clip-path: circle(100% at 50% 50%); } }
+@keyframes land-swell { from { scale: 1; animation-timing-function: var(--ease-out-2); } 16.67% { scale: 1.14; animation-timing-function: var(--ease-elastic); } to { scale: 1; } }
+@keyframes land-drop {
+  from { translate: calc(-50% - var(--dx)) calc(-50% - var(--dy)); scale: 1.4; animation-timing-function: var(--ease-out-2); }
+  62.5% { translate: calc(-50% + var(--dx)) calc(-50% + var(--dy)); scale: 0.3; animation-timing-function: cubic-bezier(0.333, 0, 0.667, 0); }
+  to { translate: calc(-50% + var(--dx)) calc(-50% + var(--dy)); scale: 0; }
+}
+/* The real block: only its text shows until the moving one has settled. */
+@keyframes land-clear { from, to { background-color: transparent; box-shadow: none; } }
+@keyframes land-text { from { color: color-mix(in oklab, var(--color-foreground) 65%, transparent); } }
+@utility land-flood { animation: land-flood 260ms var(--ease-out-2) both; }
+@utility land-swell { animation: land-swell 450ms 70ms both; }
+@utility land-drop { animation: land-drop 300ms 100ms both; }
 /* (swap-in stays listed, finished, so going back to anim-swap afterwards doesn't replay the fade.) */
-@utility anim-colour-pop { animation: swap-in 0s both, colour-pop 520ms cubic-bezier(0.25, 1, 0.4, 1) calc(var(--pop-at, 0) * 45ms) both; }
-@media (prefers-reduced-motion: reduce) { .anim-colour-pop { animation-duration: 1ms; animation-delay: 0ms; } }
+@utility anim-land {
+  animation: swap-in 0s both, land-clear 530ms, land-text 260ms var(--ease-out-2);
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
 
 /* A waitlisted section shakes when tapped: it can't be chosen. */
 @keyframes shake { 0%, 100% { translate: 0; } 20% { translate: -5px; } 40% { translate: 4px; } 60% { translate: -3px; } 80% { translate: 2px; } }
