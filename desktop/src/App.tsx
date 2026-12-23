@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { Dialog } from '@base-ui/react/dialog'
 import { COURSES, type Section } from './catalog.ts'
 import { DAYS, meetings, range } from './time.ts'
-import { lanes, options, overlaps, seats, steps, when } from './schedule.ts'
+import { options, overlaps, stack, seats, steps, when } from './schedule.ts'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
 // The week each term's calendar shows: its Monday's date.
@@ -25,6 +26,8 @@ const month = (d: Date) => d.toLocaleDateString('en-US', { month: 'short' })
 const weekLabel = (mon: Date) => { const fri = addDays(mon, 4); return `${month(mon)} ${mon.getDate()} – ${fri.getMonth() === mon.getMonth() ? '' : `${month(fri)} `}${fri.getDate()}` }
 /** The week of the term holding today, or the nearest one when today is outside the term. */
 const thisWeek = (term: string) => Math.min(TERMS[term][1] - 1, Math.max(0, Math.floor((Date.now() - mondayOf(term, 0).getTime()) / (7 * 864e5))))
+/** The list with this course on it: in its own place if it's there already, since cards at the same time stack in this order. */
+const put = (list: Added[], entry: Added) => list.some(a => a.code === entry.code) ? list.map(a => a.code === entry.code ? entry : a) : [...list, entry]
 /** The first colour no course on this list has, so a term never repeats one while another is free. */
 const freeTone = (list: Added[]) => { const used = list.map(a => a.tone % TONES.length); return [...TONES.keys()].find(i => !used.includes(i)) ?? list.length % TONES.length }
 /** Course colours, from base's week: blue, green, orange, purple, pink, yellow, teal, then a grey (`event` in index.css mixes them). */
@@ -39,7 +42,7 @@ const TONES = [
   'event [--h:262] [--c:0.25]',
 ]
 /** A section being previewed: grey with soft dashes, so it reads as "not yet yours" whatever the course's colour. */
-const PREVIEW = 'bg-[#f0f0f0] bg-dashed text-foreground/65'
+const PREVIEW = 'shadow-[0_0_0_var(--over,0px)_var(--color-background)] bg-[#f0f0f0] bg-dashed text-foreground/65'
 const DAY = [8 * 60, 20 * 60] // the calendar runs 8 AM – 8 PM
 
 /** Below 640px wide the app is the phone layout: the calendar full screen, with the course flow in a sheet over it. */
@@ -85,7 +88,7 @@ export function App() {
   const [query, setQuery] = useState('') // kept here so it survives a trip to a course and back
   const searchInput = useRef<HTMLInputElement>(null)
   const hint = useHint(term)
-  const [undo, setUndo] = useState<{ term: string; entry: Added; to?: string } | null>(null) // the course just removed (or moved to `to`), for a few seconds
+  const [undo, setUndo] = useState<{ term: string; entry: Added; at: number; to?: string } | null>(null) // the course just removed, from place `at`, (or moved to `to`), for a few seconds
   useEffect(() => { if (!undo) return; const t = setTimeout(() => setUndo(null), 5000); return () => clearTimeout(t) }, [undo])
   const [searching, setSearching] = useState(false) // phone: the header's search field has become the page
   const [width, setWidth] = useState(() => Number(localStorage.getItem('sidebar-width')) || 357)
@@ -105,9 +108,9 @@ export function App() {
   function commit(code: string, picks: Picks, from?: string, to = term) {
     const list = schedules[to] ?? [], had = list.find(a => a.code === code), entry = from ? schedules[from]?.find(a => a.code === code) : undefined
     const tone = had?.tone ?? (entry && !list.some(a => a.tone % TONES.length === entry.tone % TONES.length) ? entry.tone : freeTone(list))
-    setSchedules(s => ({ ...s, ...(from && { [from]: (s[from] ?? []).filter(a => a.code !== code) }), [to]: [...(s[to] ?? []).filter(a => a.code !== code), { code, picks, tone }] }))
+    setSchedules(s => ({ ...s, ...(from && { [from]: (s[from] ?? []).filter(a => a.code !== code) }), [to]: put(s[to] ?? [], { code, picks, tone }) }))
     setPop({ code, sections: Object.values(picks).filter(p => had?.picks[p[0]]?.[1] !== p[1]).map(p => p[1]) })
-    if (entry && from) setUndo({ term: from, entry, to })
+    if (entry && from) setUndo({ term: from, entry, at: schedules[from].indexOf(entry), to })
     setView({ page: 'course', code })
   }
   /** Go to step i of a course's picker, filling in any step with only one section on the way; past the last step, add it. */
@@ -139,11 +142,13 @@ export function App() {
   // Changing one section (editing) greys only that one; the rest of the course keeps its colour.
   const only = picking?.editing ? steps(picking.code)[picking.step] : null
   const tone = (a: Added) => TONES[a.tone % TONES.length]
-  const events = [
-    ...added.flatMap(a => a.code !== picking?.code ? blocks(a.code, a.picks, tone(a), false)
-      : only ? blocks(a.code, Object.fromEntries(Object.entries(a.picks).filter(([k]) => k !== only)), tone(a), false) : []),
-    ...(picking && previewPicks ? blocks(picking.code, only ? { [only]: previewPicks[only] } : previewPicks, PREVIEW, true) : []),
-  ]
+  // A course being changed is drawn in its own place on the list, so its cards don't trade places with ones at the same time.
+  const previews = picking && previewPicks ? Object.values(previewPicks).flatMap(s => {
+    const mine = only && s[0] !== only ? added.find(a => a.code === picking.code) : undefined
+    return blocks(picking.code, { [s[0]]: s }, mine ? tone(mine) : PREVIEW, !mine)
+  }) : []
+  const events = added.flatMap(a => a.code === picking?.code ? previews : blocks(a.code, a.picks, tone(a), false))
+  if (!added.some(a => a.code === picking?.code)) events.push(...previews)
   // Just landed: numbered across the week, so each block's drops fly at their own angles.
   events.filter(e => pop && !e.preview && e.course === pop.code && pop.sections.includes(e.section))
     .sort((a, b) => a.day - b.day || a.start - b.start).forEach((e, i) => { e.pop = i })
@@ -168,7 +173,7 @@ export function App() {
     close(() => {
       setAdded(added.filter(a => a.code !== code))
       setView({ page: 'list' })
-      if (entry) setUndo({ term, entry })
+      if (entry) setUndo({ term, entry, at: added.indexOf(entry) })
     })
   }
   const change = (code: string, type: string) => {
@@ -243,8 +248,11 @@ export function App() {
             <Button
               variant="secondary" size="md" className="rounded-pill font-strong"
               onClick={() => {
-                const { term: back, entry, to } = undo
-                setSchedules(s => ({ ...s, ...(to && { [to]: (s[to] ?? []).filter(a => a.code !== entry.code) }), [back]: [...(s[back] ?? []).filter(a => a.code !== entry.code), entry] }))
+                const { term: back, entry, at, to } = undo
+                setSchedules(s => {
+                  const rest = (s[back] ?? []).filter(a => a.code !== entry.code)
+                  return { ...s, ...(to && { [to]: (s[to] ?? []).filter(a => a.code !== entry.code) }), [back]: [...rest.slice(0, at), entry, ...rest.slice(at)] }
+                })
                 if (to) setTerm(back)
                 setUndo(null)
               }}
@@ -377,7 +385,7 @@ function CourseList({ term, setTerm, schedules, query, setQuery, phone, input, h
           aria-label="Clear search"
           onPointerDown={e => e.preventDefault()}
           onClick={() => setQuery('')}
-          className="interactive focus-ring absolute top-1/2 right-1.5 flex size-control-sm -translate-y-1/2 items-center justify-center rounded-pill text-muted-foreground hover:text-foreground"
+          className="interactive focus-ring absolute inset-y-0 right-1.5 my-auto flex size-control-sm items-center justify-center rounded-pill text-muted-foreground hover:text-foreground"
         >
           <Icon name="x" className="size-3.5" />
         </button>
@@ -643,31 +651,44 @@ function Tray({ view, phone, selected, added, setView, setHover, choose, back, p
 
 type Block = { key: string; day: number; start: number; end: number; course: string; code: string; type: string; section: string; tone: string; preview: boolean; pop?: number }
 
-/** One block per meeting; previews (sections being chosen) are dashed until they're added. */
+/** One block per meeting, keyed by its time, so another section at the same time is the same card; previews (sections being chosen) are dashed until they're added. */
 function blocks(code: string, picks: Picks, tone: string, preview: boolean): Block[] {
   return Object.values(picks).flatMap(s => meetings(s[3]).map(m => ({
-    ...m, key: `${code}-${s[1]}-${m.day}-${m.start}`, course: code, code: COURSES[code].code, type: s[0], section: s[1], tone, preview,
+    ...m, key: `${code}-${s[0]}-${m.day}-${m.start}`, course: code, code: COURSES[code].code, type: s[0], section: s[1], tone, preview,
   })))
 }
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']
 /** Calendar times are tight: "8:30–9:50 AM", "11:30 AM–12:50 PM". */
 const span = (start: number, end: number) => range(start, end).replace(' – ', '–')
-/** Tighter still for phone blocks: "2:30". */
+/** Tighter still, inside a block: "2:30". */
 const clock = (min: number) => `${(Math.floor(min / 60) + 11) % 12 + 1}:${String(min % 60).padStart(2, '0')}`
 const at = (min: number) => `${((min - DAY[0]) / (DAY[1] - DAY[0])) * 100}%`
 const HOURS = Array.from({ length: (DAY[1] - DAY[0]) / 60 }, (_, i) => DAY[0] / 60 + i)
 
-/** Each day's blocks, placed: classes at the same time sit side by side (`shared`). */
-function place(events: Block[], gap: number) {
-  return DAYS.map((_, day) => lanes(events.filter(e => e.day === day)).map(({ e, lane, of }) => ({
-    e, shared: of > 1,
+/** Each day's blocks, placed: classes at the same time lie like cards, later ones small and on top (schedule.ts's stack). */
+function place(events: Block[], gap: number, first: number) {
+  return DAYS.map((_, day) => stack(events.filter(e => e.day === day), first).map(({ e, lane, left, text, right, small, alone }) => ({
+    e, small, alone,
     style: {
       top: at(e.start), height: at(DAY[0] + e.end - e.start),
-      left: `calc(${gap}px + (100% - ${gap}px) * ${lane / of})`, width: `calc((100% - ${gap}px) / ${of} - ${gap}px)`,
-    },
+      left: `calc(${gap}px + (100% - ${gap}px) * ${left})`, width: `calc((100% - ${gap}px) * ${right - left} - ${gap}px)`,
+      ...(lane && { zIndex: lane, '--over': '1px' }),
+    } as Place,
+    text: `${((text - left) / (right - left)) * 100}%`, // of the card's own width
   })))
 }
+type Place = React.CSSProperties & { top: string; height: string }
+
+/** A class's code, section and time (event-text in index.css fits them to `width`). The hour labels say AM or PM. */
+const EventText = ({ e, small, width, className }: { e: Block; small: boolean; width: string; className?: string }) => (
+  <span className={cn('event-box block h-full', className)} style={{ width }}>
+    <span className="event-text">
+      <b>{e.code}</b>
+      <span><span>{e.section}</span>{!small && <span className="event-time"><span>{clock(e.start)}</span><span>–{clock(e.end)}</span></span>}</span>
+    </span>
+  </span>
+)
 
 /** Seven drops around a block: an angle and size each, uneven so they read as a splash. */
 const DROPS = [[8, 18], [52, 12], [97, 16], [150, 20], [205, 11], [251, 15], [312, 13]]
@@ -682,7 +703,7 @@ function Landing({ e, style, small }: { e: Block; style: React.CSSProperties; sm
         const edge = 50 / Math.max(Math.abs(x), Math.abs(y)) // from the centre to the block's edge, in % of its sides
         return <span key={i} className={cn('land-drop absolute rounded-pill', e.tone)} style={{
           left: `${50 + x * edge}%`, top: `${50 + y * edge}%`, width: d * size, height: d * size,
-          '--dx': `${x * 22 * size}px`, '--dy': `${y * 22 * size}px`, // as far out as it starts in
+          '--dx': `${x * 22 * size}px`, '--dy': `${y * 22 * size}px`, '--over': '0px', // as far out as it starts in
         } as React.CSSProperties} />
       })}
       <div className="land-swell absolute inset-0 rounded-[6px] bg-[#f0f0f0]">
@@ -725,7 +746,7 @@ function Calendar({ term, week, setWeek, events, edit, adding }: {
   const monday = mondayOf(term, week)
   const today = new Date().toDateString()
   const last = TERMS[term][1] - 1
-  const placed = place(events, 4)
+  const placed = place(events, 4, 0.55)
   return (
     <main className="flex min-w-0 flex-1 flex-col">
       <header className="flex h-18 shrink-0 items-center justify-between gap-4 px-5">
@@ -748,13 +769,15 @@ function Calendar({ term, week, setWeek, events, edit, adding }: {
           </Popover>
         </div>
       </header>
-      <div className="grid min-h-0 flex-1 overflow-x-clip grid-cols-[3.25rem_repeat(5,minmax(0,1fr))] grid-rows-[auto_minmax(0,1fr)] border-t-(length:--border-width) border-border">
-        <div />
+      {/* The week fills the window, down to where a 50-minute class still holds three lines, then scrolls; a small calendar gets the phone's 5rem an hour. */}
+      <div className="event-type min-h-0 flex-1 overflow-x-hidden overflow-y-auto border-t-(length:--border-width) border-border">
+      <div className="grid h-full min-h-[45.25rem] grid-cols-[3.25rem_repeat(5,minmax(0,1fr))] grid-rows-[auto_minmax(0,1fr)] @max-[800px]/calendar:h-[63.5rem]">
+        <div className="sticky top-0 z-2 mb-2.5 bg-background" />
         {DAYS.map((d, i) => {
           const date = addDays(monday, i)
           const now = date.toDateString() === today
           return (
-            <div key={d} className="flex h-14 items-center gap-1 border-l-(length:--border-width) border-border pl-[12px] text-axis whitespace-nowrap">
+            <div key={d} className="sticky top-0 z-2 flex bg-background h-14 items-center gap-1 border-l-(length:--border-width) border-border pl-[12px] text-axis whitespace-nowrap">
               {/* As on the phone: small, and starting where the class names below it start (gap 4px + its padding). */}
               <span className={now ? 'font-medium' : 'text-muted-foreground'}>{d}</span>
               <span className="font-strong tabular-nums">{date.getDate()}</span>
@@ -771,37 +794,38 @@ function Calendar({ term, week, setWeek, events, edit, adding }: {
           ))}
         </div>
         {DAYS.map((d, day) => (
-          <div key={d} className={cn('relative flex flex-col border-t-(length:--border-width) border-l-(length:--border-width) border-border', placed[day].some(p => p.e.pop !== undefined) ? 'z-1 overflow-y-clip' : 'overflow-hidden')}>
+          <div key={d} className={cn('relative isolate flex flex-col border-t-(length:--border-width) border-l-(length:--border-width) border-border', placed[day].some(p => p.e.pop !== undefined) ? 'z-1 overflow-y-clip' : 'overflow-hidden')}>
             {HOURS.map(h => <div key={h} className="flex-1 border-t-(length:--border-width) border-border first:border-t-0" />)}
             {placed[day].map(({ e, style }) => e.pop !== undefined && <Landing key={`${e.key}-land`} e={e} style={style} />)}
-            {placed[day].map(({ e, shared, style }) => {
+            {placed[day].map(({ e, small, alone, text, style }) => {
               // A class is a button that changes its section; not while a course is being added, and not a preview.
               // (Always a button, so it isn't remounted, and re-faded, when an add starts or ends.)
               const live = !adding && !e.preview
               return (
-                <button
-                  key={e.key}
+                <Tooltip key={e.key} disabled={alone}>
+                <TooltipTrigger
                   style={style}
                   tabIndex={live ? 0 : -1}
                   aria-disabled={!live || undefined}
                   aria-label={`${e.code} ${e.type} ${e.section}, ${WEEKDAYS[day]} ${span(e.start, e.end)}`}
                   onClick={() => live && edit(e.course, e.type)}
                   className={cn(
-                    '@container absolute flex flex-col overflow-hidden rounded-[6px] py-[4px] text-left transition-[left,width,background-color,color,filter,translate,scale] ease-sheet',
-                    shared ? 'px-[4px]' : 'px-[8px]',
+                    'absolute overflow-hidden rounded-[6px] text-left transition-[left,width,background-color,color,filter,translate,scale] ease-sheet',
                     e.pop !== undefined ? 'anim-land' : 'anim-swap',
                     e.tone,
                     'focus-ring', live ? 'interactive cursor-pointer hover:brightness-95' : 'cursor-default',
                   )}
                 >
-                  {/* Short of room, whole words go rather than being cut: the type, then the section and time; then the code takes two lines. */}
-                  <span className="event-code shrink-0 truncate @max-[72px]:whitespace-normal">{e.code}<span className="@max-[108px]:hidden"> {e.section}</span></span>
-                  <span className="event-meta shrink-0 truncate @max-[108px]:hidden"><span className="@max-[172px]:hidden">{e.type} · </span>{span(e.start, e.end)}</span>
-                </button>
+                  <EventText e={e} small={small} width={text} className={cn('py-[3px]', alone ? 'px-[8px]' : 'pl-[5px]')} />
+                </TooltipTrigger>
+                {/* A card under another, or without its time: hovering says it all. */}
+                <TooltipContent>{e.code} {e.section} · {range(e.start, e.end)}</TooltipContent>
+                </Tooltip>
               )
             })}
           </div>
         ))}
+      </div>
       </div>
     </main>
   )
@@ -850,8 +874,8 @@ function PhoneCalendar({ term, setTerm, week, setWeek, events, edit, adding, ope
   const monday = mondayOf(term, week)
   const today = new Date().toDateString()
   const last = TERMS[term][1] - 1
-  const placed = place(events, 1.5)
-  const inset = (s: { top: string; height: string }) => ({ ...s, top: `calc(${s.top} + 1.5px)`, height: `calc(${s.height} - 3px)` }) // a sliver between back-to-back classes
+  const placed = place(events, 1, 0.5)
+  const inset = (s: Place) => ({ ...s, top: `calc(${s.top} + 1.5px)`, height: `calc(${s.height} - 3px)` }) // a sliver between back-to-back classes
   const previews = events.filter(e => e.preview || e.pop !== undefined) // being chosen, or just added (so the pop is seen)
 
   // A section being previewed scrolls into the part of the calendar the sheet leaves showing.
@@ -872,17 +896,6 @@ function PhoneCalendar({ term, setTerm, week, setWeek, events, edit, adding, ope
     const start = Math.min(...these.map(e => e.start)), end = Math.max(...these.map(e => e.end))
     if (px(start) < el.scrollTop || px(end) > el.scrollTop + shown) el.scrollTo({ top: px(start) - 2 * rem(), behavior: 'smooth' })
   }, [previews.map(e => e.key + (e.preview ? 'p' : 'c')).join()]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // A code too wide for its card ("AHVS 295A", "MECH 446") steps down a size rather than lose its end.
-  useLayoutEffect(() => {
-    const ctx = document.createElement('canvas').getContext('2d')!
-    scroller.current?.querySelectorAll<HTMLElement>('[data-code]').forEach(s => {
-      s.classList.remove('text-[0.6875rem]!')
-      ctx.font = getComputedStyle(s).font
-      ctx.letterSpacing = getComputedStyle(s).letterSpacing
-      if (ctx.measureText(s.textContent!).width > s.getBoundingClientRect().width) s.classList.add('text-[0.6875rem]!') // the span stretches to the card's inner width
-    })
-  })
 
   return (
     <main className="absolute inset-0 flex flex-col pt-[env(safe-area-inset-top)]">
@@ -994,7 +1007,7 @@ function PhoneCalendar({ term, setTerm, week, setWeek, events, edit, adding, ope
           })}
         </div>
         {/* A fixed 5rem an hour, scrolling. */}
-        <div ref={scroller} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
+        <div ref={scroller} className="event-type min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
           <div style={{ height: `${ROWS.length * 5}rem` }} className="relative grid grid-cols-[3rem_repeat(5,minmax(0,1fr))]">
             {/* Hour lines run under the times too, like a ruled page; each time hangs just below its line. */}
             <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 left-[0.5rem] flex flex-col">
@@ -1009,11 +1022,11 @@ function PhoneCalendar({ term, setTerm, week, setWeek, events, edit, adding, ope
               ))}
             </div>
             {DAYS.map((d, day) => (
-              <div key={d} className={cn('relative border-l-(length:--border-width) border-border/50', placed[day].some(p => p.e.pop !== undefined) && 'z-1')}>
+              <div key={d} className={cn('relative isolate border-l-(length:--border-width) border-border/50', placed[day].some(p => p.e.pop !== undefined) && 'z-1')}>
                 {/* Classes are placed on 8 AM – 8 PM; the 7 AM hour sits above, 8 – 10 PM below. */}
                 <div className="absolute inset-x-0 top-[5rem] bottom-[10rem]">
                 {placed[day].map(({ e, style }) => e.pop !== undefined && <Landing key={`${e.key}-land`} small e={e} style={inset(style)} />)}
-                {placed[day].map(({ e, shared, style }) => {
+                {placed[day].map(({ e, small, alone, text, style }) => {
                   const live = !adding && !e.preview
                   return (
                     <button
@@ -1024,18 +1037,12 @@ function PhoneCalendar({ term, setTerm, week, setWeek, events, edit, adding, ope
                       aria-label={`${e.code} ${e.type} ${e.section}, ${WEEKDAYS[day]} ${span(e.start, e.end)}`}
                       onClick={() => !swiped.current && live && edit(e.course, e.type)}
                       className={cn(
-                        // Two lines on purpose: the course code whole, then its section. A preview is dashed.
-                        'interactive absolute flex flex-col overflow-hidden rounded-[6px] py-[4px] text-left transition-[left,width,scale,background-color,color] ease-sheet',
-                        shared ? 'pl-[3px]' : 'px-[4px]',
+                        'interactive absolute overflow-hidden rounded-[6px] text-left transition-[left,width,scale,background-color,color] ease-sheet',
                         e.pop !== undefined ? 'anim-land' : 'anim-swap',
                         e.tone,
                       )}
                     >
-                      {/* Sharing a day, the code goes on two lines, subject over number, small enough for four letters. */}
-                      {shared
-                        ? <span className="event-code text-[10px] leading-[12px] tracking-[-0.01em]">{e.code}</span>
-                        : <span data-code className="event-code truncate text-[12px] tracking-[-0.01em]">{e.code}</span>}
-                      <span className={cn('event-meta truncate', shared && 'text-[10px] leading-[12px]')}>{e.section}</span>
+                      <EventText e={e} small={small} width={text} className={cn('py-[4px]', alone ? 'px-[4px]' : 'pl-[2px]')} />
                     </button>
                   )
                 })}

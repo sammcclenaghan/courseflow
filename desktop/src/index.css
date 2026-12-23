@@ -3,15 +3,32 @@
 
 /* A class on the calendar, from the week in base (base/src/components/week.css): a bright, soft fill with deep text of its
    own hue, both mixed in oklch, and a hairline ring in that hue. Its colour is a hue --h, a chroma scale --c and a
-   lightness lift --dl (App.tsx's TONES). */
+   lightness lift --dl (App.tsx's TONES). --over is the page-coloured edge a card on top of another wears. */
 @utility event {
   background-color: oklch(calc(0.87 + var(--dl, 0)) calc(0.095 * var(--c, 1)) var(--h));
   color: oklch(0.32 calc(0.1 * var(--c, 1)) var(--h));
-  box-shadow: inset 0 0 0 1px oklch(0.32 calc(0.1 * var(--c, 1)) var(--h) / 0.08);
+  box-shadow: inset 0 0 0 1px oklch(0.32 calc(0.1 * var(--c, 1)) var(--h) / 0.08), 0 0 0 var(--over, 0px) var(--color-background);
 }
-/* A class's two lines: its code, then a quieter one. */
-@utility event-code { font-size: 13px; line-height: 16px; font-weight: 550; }
-@utility event-meta { font-size: 12px; line-height: 16px; font-weight: 420; font-variant-numeric: tabular-nums; opacity: 0.85; }
+/* What a class says, in the same order on every card: its code, then its section and time (a small card on top of another leaves
+   the time to it). What doesn't fit goes from the end: the end time first, whose place the card's bottom edge takes. The type is
+   one size across the whole calendar (smaller on a small one, never per card). */
+@utility event-type {
+  container: calendar / inline-size;
+  --code: 13px; --meta: 12px; --line: 16px;
+}
+@utility event-box { container-type: size; }
+@utility event-text {
+  display: block; line-height: var(--line); white-space: nowrap; font-variant-numeric: tabular-nums;
+  max-height: round(down, 100cqh + 2px, var(--line)); overflow: hidden; /* whole lines only, give or take the padding */
+  & b { display: block; font-size: var(--code); font-weight: 600; }
+  & > span { display: flex; flex-wrap: wrap; column-gap: 5px; font-size: var(--meta); font-weight: 420; opacity: 0.85; }
+  /* The time takes what the section leaves, if a start fits there; an end that doesn't fit wraps out of sight. */
+  & .event-time { display: flex; flex-wrap: wrap; flex: 1 1 2.4em; height: var(--line); overflow: hidden; }
+  @container (width < 64px) { --line: 14px; letter-spacing: -0.02em; & b { white-space: normal; } & > span { column-gap: 4px; } }
+  /* Narrow but tall: the time has a line to itself. */
+  @container (width < 64px) and (height > 52px) { & .event-time { flex-basis: 100%; } }
+  @container calendar (width < 800px) { --code: 11px; --meta: 11px; --line: 14px; letter-spacing: -0.035em; font-variant-numeric: normal; & b { font-weight: 550; } }
+}
 
 /* A section being previewed: grey, edged in soft rounded dashes (a border can't round its dashes; an SVG stroke can). */
 @utility bg-dashed {
