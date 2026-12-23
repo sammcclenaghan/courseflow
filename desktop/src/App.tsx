@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { Dialog } from '@base-ui/react/dialog'
 import { COURSES, type Section } from './catalog.ts'
 import { DAYS, meetings, range } from './time.ts'
-import { clusters, options, overlaps, seats, steps, when } from './schedule.ts'
+import { lanes, options, overlaps, seats, steps, when } from './schedule.ts'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -54,8 +54,8 @@ type Added = { code: string; picks: Picks; tone: number }
 type View =
   | { page: 'list' }
   | { page: 'course'; code: string }
-  // fix: the section a conflict's Change starts on (it fits); from: the term a course is being moved out of
-  | { page: 'pick'; code: string; step: number; picks: Picks; editing: boolean; fix?: Section; from?: string }
+  // from: the term a course is being moved out of
+  | { page: 'pick'; code: string; step: number; picks: Picks; editing: boolean; from?: string }
 type Open = Exclude<View, { page: 'list' }>
 
 const many = (code: string, i: number) => options(code, steps(code)[i]).length > 1
@@ -91,8 +91,7 @@ export function App() {
   const [width, setWidth] = useState(() => Number(localStorage.getItem('sidebar-width')) || 357)
   const [dragging, setDragging] = useState(false)
   useEffect(() => localStorage.setItem('sidebar-width', String(width)), [width])
-  // A conflict's Change opens with the section that fixes it already chosen (phone: tapping is choosing).
-  useEffect(() => setHover(phone && view.page === 'pick' ? view.fix ?? null : null), [view]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setHover(null), [view])
   // The sections just put on the schedule pop from grey into their colour, once.
   const [pop, setPop] = useState<{ code: string; sections: string[] } | null>(null)
   useEffect(() => { if (!pop) return; const t = setTimeout(() => setPop(null), 1500); return () => clearTimeout(t) }, [pop])
@@ -172,21 +171,14 @@ export function App() {
       if (entry) setUndo({ term, entry })
     })
   }
-  const change = (code: string, type: string, fix?: Section) => {
+  const change = (code: string, type: string) => {
     // Straight into that course's picker for the step; choosing a section saves it.
     const a = added.find(x => x.code === code)
-    if (a) setView({ page: 'pick', code, step: steps(code).indexOf(type), picks: a.picks, editing: true, fix })
+    if (a) setView({ page: 'pick', code, step: steps(code).indexOf(type), picks: a.picks, editing: true })
   }
   /** Tapping a class changes its section, when there's another to choose; otherwise it opens the course. */
   const edit = (code: string, type: string) => options(code, type).length > 1 ? change(code, type) : setView({ page: 'course', code })
-  /** Another section of this type that fits around everything else on the schedule (waitlists skipped), if there is one. */
-  const fixFor = (code: string, type: string) => {
-    const a = added.find(x => x.code === code)
-    if (!a) return undefined
-    const taken = [...added.filter(x => x !== a).flatMap(x => meetingsOf(x.picks)), ...meetingsOf(Object.fromEntries(Object.entries(a.picks).filter(([t]) => t !== type)))]
-    return options(code, type).find(s => s[1] !== a.picks[type]?.[1] && !seats(s[2]).waitlist && !overlaps(meetings(s[3]), taken))
-  }
-  const conflictProps = { change: (c: string, t: string) => change(c, t, fixFor(c, t)), fits: (c: string, t: string) => !!fixFor(c, t), edit, adding: !!picking && !picking.editing }
+  const adding = !!picking && !picking.editing
   const listProps = {
     term, setTerm, schedules, query, setQuery, phone, input: searchInput, hint, searching,
     onSearch: () => setSearching(true),
@@ -203,7 +195,6 @@ export function App() {
       phone={phone}
       selected={hover}
       added={added.some(a => a.code === view.code)}
-      others={added.filter(a => a.code !== view.code).flatMap(a => meetingsOf(a.picks))}
       setView={v => (v.page === 'list' ? close() : setView(v))}
       setHover={setHover}
       choose={() => goTo(view.code, {}, 0)}
@@ -228,7 +219,7 @@ export function App() {
     return (
       <div className="relative h-full overflow-hidden bg-background text-foreground">
         <PhoneCalendar
-          term={term} setTerm={t => { if (t !== term && view.page !== 'list') close(() => setView({ page: 'list' })); setTerm(t) }} week={week} setWeek={setWeek} events={events} {...conflictProps} openSearch={() => searchInput.current?.focus()}
+          term={term} setTerm={t => { if (t !== term && view.page !== 'list') close(() => setView({ page: 'list' })); setTerm(t) }} week={week} setWeek={setWeek} events={events} edit={edit} adding={adding} openSearch={() => searchInput.current?.focus()}
           searching={searching} trayOpen={view.page !== 'list'}
           search={<CourseList {...listProps} part="field" />}
           list={<CourseList {...listProps} part="list" />}
@@ -297,7 +288,7 @@ export function App() {
         week={week}
         setWeek={setWeek}
         events={events}
-        {...conflictProps}
+        edit={edit} adding={adding}
       />
 
     </div>
@@ -468,15 +459,13 @@ function RoundButton({ icon, label, className, ...props }: { icon: 'chevron-left
   )
 }
 
-function Tray({ view, phone, selected, added, others, setView, setHover, choose, back, pick, remove, term, moveTo, move }: {
-  view: Open; phone: boolean; selected: Section | null; added: boolean; others: ReturnType<typeof meetings>
+function Tray({ view, phone, selected, added, setView, setHover, choose, back, pick, remove, term, moveTo, move }: {
+  view: Open; phone: boolean; selected: Section | null; added: boolean
   setView: (v: View) => void; setHover: (s: Section | null) => void
   choose: () => void; back: () => void; pick: (s: Section) => void; remove: () => void
   term: string; moveTo: string[]; move: (to: string) => void // the other terms this course is offered in, to move it to
 }) {
   const c = COURSES[view.code]
-  /** What a section of this type must fit around: the other courses, plus this course's picks for its other steps. */
-  const besides = (picks: Picks, type: string) => [...others, ...meetingsOf(Object.fromEntries(Object.entries(picks).filter(([t]) => t !== type)))]
   const real = steps(view.code).filter((_, i) => many(view.code, i)) // the steps with a real choice, for the progress dashes
   const at = view.page === 'pick' ? real.indexOf(steps(view.code)[view.step]) : -1
   const key = view.page === 'pick' ? `pick-${view.code}-${view.step}` : `${view.page}-${view.code}`
@@ -569,11 +558,9 @@ function Tray({ view, phone, selected, added, others, setView, setHover, choose,
       <div className="flex flex-col gap-[0.75rem] pb-5" onPointerLeave={() => !phone && setHover(null)}>
         {/* Phone, a section just tapped: the tray keeps only that row, so the week shows behind it. Tapping the row brings the list back. */}
         {options(view.code, type).filter(s => !shrunk || s[1] === chosen?.[1]).map(s => {
-          const conflict = overlaps(meetings(s[3]), besides(view.picks, type))
           const seat = seats(s[2])
           const picked = (phone ? chosen : view.picks[type])?.[1] === s[1]
           const tag = seat.waitlist ? <Badge variant="secondary" className="bg-foreground/6"><Icon name="hourglass" />Waitlist {seat.waitlist}</Badge>
-            : conflict ? <Badge variant="destructive"><Icon name="warning" />Conflict</Badge>
             : seat.left ? <Badge variant="warning"><Icon name="user" />{seat.left} left</Badge>
             : null
           return (
@@ -671,22 +658,15 @@ const clock = (min: number) => `${(Math.floor(min / 60) + 11) % 12 + 1}:${String
 const at = (min: number) => `${((min - DAY[0]) / (DAY[1] - DAY[0])) * 100}%`
 const HOURS = Array.from({ length: (DAY[1] - DAY[0]) / 60 }, (_, i) => DAY[0] / 60 + i)
 
-/**
- * Each day's blocks, placed. Meetings that overlap form a run (a conflict); the earliest keeps the full width and each
- * later one starts further in (half way for two), edged in the page colour, so the start of every card stays readable.
- */
+/** Each day's blocks, placed: classes at the same time sit side by side (`shared`). */
 function place(events: Block[], gap: number) {
-  return DAYS.map((_, day) => clusters(events.filter(e => e.day === day)).flatMap(r => {
-    const run = [...r].sort((a, b) => a.start - b.start || b.end - a.end || a.key.localeCompare(b.key))
-    return run.map((e, i) => ({
-      e, i, run, conflict: run.length > 1,
-      style: {
-        top: at(e.start), height: at(DAY[0] + e.end - e.start), right: gap,
-        left: i ? `calc(${(i / run.length) * 100}% + ${gap - 1}px)` : gap,
-        zIndex: run.length > 1 ? 1 + i : undefined,
-      },
-    }))
-  }))
+  return DAYS.map((_, day) => lanes(events.filter(e => e.day === day)).map(({ e, lane, of }) => ({
+    e, shared: of > 1,
+    style: {
+      top: at(e.start), height: at(DAY[0] + e.end - e.start),
+      left: `calc(${gap}px + (100% - ${gap}px) * ${lane / of})`, width: `calc((100% - ${gap}px) / ${of} - ${gap}px)`,
+    },
+  })))
 }
 
 /** Seven drops around a block: an angle and size each, uneven so they read as a splash. */
@@ -709,44 +689,6 @@ function Landing({ e, style, small }: { e: Block; style: React.CSSProperties; sm
         <div className={cn('land-flood absolute inset-0 rounded-[6px]', e.tone)} />
       </div>
     </div>
-  )
-}
-
-/** A conflict, named: the day and overlap, then each side with a way to change it. */
-function ConflictCard({ day, run, change, fits, adding, onClose }: {
-  day: number; run: Block[]; change: (course: string, type: string) => void; fits: (course: string, type: string) => boolean
-  adding: boolean // a course is being added: changing another now would lose it, so the card only explains
-  onClose?: () => void // the phone's tray: a title row with a close, like the other trays
-}) {
-  const s = Math.max(...run.map(x => x.start)), e = Math.min(...run.map(x => x.end)) // the overlap (a chain of three may have none in common)
-  const label = <span className={cn('flex items-center gap-1.5 font-strong text-conflict', onClose ? 'text-[1.125rem] leading-6' : 'text-base')}><Icon name="warning" />Conflict</span>
-  return (
-    <>
-      <div className="flex flex-col">
-        {onClose ? <div className="flex items-center justify-between">{label}<RoundButton icon="x" label="Close" onClick={onClose} /></div> : label}
-        <span className="text-base text-muted-foreground">{WEEKDAYS[day]} · {s < e ? span(s, e) : span(Math.min(...run.map(x => x.start)), Math.max(...run.map(x => x.end)))}</span>
-      </div>
-      <div className="flex flex-col gap-[0.75rem]">
-        {run.map(x => {
-          const kind = x.type.toLowerCase()
-          const offer = !x.preview && !adding && fits(x.course, x.type)
-          return (
-            <div key={x.key} className={cn('flex items-center gap-3 rounded-[1rem] bg-muted py-2.5 pl-[1rem]', offer ? 'pr-2.5' : 'pr-[1rem]')}>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-base leading-6 font-strong">{x.code}</span>
-                <span className="truncate text-base leading-6 text-muted-foreground">{x.type} {x.section}</span>
-              </span>
-              {x.preview
-                ? <span className="shrink-0 text-base text-muted-foreground">Choosing now</span>
-                // Only a change that works is offered: another section that fits around everything else.
-                : adding ? null : offer
-                  ? <Button size="md" className="shrink-0 rounded-pill text-base" onClick={() => change(x.course, x.type)}>Change {kind}</Button>
-                  : <span className="shrink-0 text-base text-muted-foreground">No other {kind} fits</span>}
-            </div>
-          )
-        })}
-      </div>
-    </>
   )
 }
 
@@ -775,12 +717,11 @@ function WeekGrid({ term, week, choose }: { term: string; week: number; choose: 
   )
 }
 
-function Calendar({ term, week, setWeek, events, change, fits, edit, adding }: {
-  term: string; week: number; setWeek: (w: number) => void; events: Block[]; change: (course: string, type: string) => void
-  fits: (course: string, type: string) => boolean; edit: (course: string, type: string) => void; adding: boolean
+function Calendar({ term, week, setWeek, events, edit, adding }: {
+  term: string; week: number; setWeek: (w: number) => void; events: Block[]
+  edit: (course: string, type: string) => void; adding: boolean
 }) {
   const [weeksOpen, setWeeksOpen] = useState(false)
-  const [card, setCard] = useState<string | null>(null) // the conflicting block whose card is open
   const monday = mondayOf(term, week)
   const today = new Date().toDateString()
   const last = TERMS[term][1] - 1
@@ -833,44 +774,30 @@ function Calendar({ term, week, setWeek, events, change, fits, edit, adding }: {
           <div key={d} className={cn('relative flex flex-col border-t-(length:--border-width) border-l-(length:--border-width) border-border', placed[day].some(p => p.e.pop !== undefined) ? 'z-1 overflow-y-clip' : 'overflow-hidden')}>
             {HOURS.map(h => <div key={h} className="flex-1 border-t-(length:--border-width) border-border first:border-t-0" />)}
             {placed[day].map(({ e, style }) => e.pop !== undefined && <Landing key={`${e.key}-land`} e={e} style={style} />)}
-            {placed[day].map(({ e, i, run, conflict, style }) => {
-              const look = cn(
-                '@container absolute flex flex-col overflow-hidden rounded-[6px] px-[8px] py-[4px] text-left transition-[background-color,color,filter,translate,scale] ease-sheet',
-                e.pop !== undefined ? 'anim-land' : 'anim-swap',
-                e.tone,
-                e.preview && !conflict && 'z-1',
-                i > 0 && (e.preview ? 'ring-2 ring-background' : '[--over:2px]'),
-              )
-              const body = (
-                <>
-                  {/* Lines keep their height and the card clips what doesn't fit: a 50-minute card shows two. */}
-                  <span className="event-code shrink-0 truncate">
-                    {e.code}<span className={cn(conflict && '@max-[9rem]:hidden')}> {e.section}</span>
-                  </span>
-                  {/* The picker's Conflict tag sits under the code, at the card's start, so it shows even when a later card covers the rest. */}
-                  {conflict && (
-                    <Badge variant="destructive" className="shrink-0 bg-background py-0 text-[12px] leading-4">
-                      <Icon name="warning" /><span className="@max-[7.5rem]:sr-only">Conflict</span>
-                    </Badge>
-                  )}
-                  {/* A short conflicting card has room for the code and the tag only; its time is in the conflict card. */}
-                  {!(conflict && e.end - e.start < 60) && <span className="event-meta shrink-0 truncate"><span className="@max-[172px]:hidden">{e.type} · </span>{span(e.start, e.end)}</span>}
-                </>
-              )
+            {placed[day].map(({ e, shared, style }) => {
               // A class is a button that changes its section; not while a course is being added, and not a preview.
               // (Always a button, so it isn't remounted, and re-faded, when an add starts or ends.)
               const live = !adding && !e.preview
-              if (!conflict) return (
-                <button key={e.key} style={style} tabIndex={live ? 0 : -1} aria-disabled={!live || undefined} aria-label={`${e.code} ${e.type} ${e.section}, ${WEEKDAYS[day]} ${span(e.start, e.end)}`} onClick={() => live && edit(e.course, e.type)} className={cn(look, 'focus-ring', live ? 'interactive cursor-pointer hover:brightness-95' : 'cursor-default')}>{body}</button>
-              )
-              // A conflicting block opens a card naming both sides, with a way to change each.
               return (
-                <Popover key={e.key} open={card === e.key} onOpenChange={o => setCard(o ? e.key : null)}>
-                  <PopoverTrigger render={<button style={style} aria-label={`Conflict, ${WEEKDAYS[day]}: ${run.map(x => `${x.code} ${x.type} ${x.section}`).join('; ')}`} className={cn(look, 'interactive focus-ring cursor-pointer hover:brightness-95')} />}>{body}</PopoverTrigger>
-                  <PopoverContent side="bottom" align="start" sideOffset={6} className="flex w-84 flex-col gap-3 rounded-xl! border-transparent! p-3! shadow-ui-lg">
-                    <ConflictCard day={day} run={run} fits={fits} adding={adding} change={(c, t) => { setCard(null); change(c, t) }} />
-                  </PopoverContent>
-                </Popover>
+                <button
+                  key={e.key}
+                  style={style}
+                  tabIndex={live ? 0 : -1}
+                  aria-disabled={!live || undefined}
+                  aria-label={`${e.code} ${e.type} ${e.section}, ${WEEKDAYS[day]} ${span(e.start, e.end)}`}
+                  onClick={() => live && edit(e.course, e.type)}
+                  className={cn(
+                    '@container absolute flex flex-col overflow-hidden rounded-[6px] py-[4px] text-left transition-[left,width,background-color,color,filter,translate,scale] ease-sheet',
+                    shared ? 'px-[4px]' : 'px-[8px]',
+                    e.pop !== undefined ? 'anim-land' : 'anim-swap',
+                    e.tone,
+                    'focus-ring', live ? 'interactive cursor-pointer hover:brightness-95' : 'cursor-default',
+                  )}
+                >
+                  {/* Short of room, whole words go rather than being cut: the type, then the section and time; then the code takes two lines. */}
+                  <span className="event-code shrink-0 truncate @max-[72px]:whitespace-normal">{e.code}<span className="@max-[108px]:hidden"> {e.section}</span></span>
+                  <span className="event-meta shrink-0 truncate @max-[108px]:hidden"><span className="@max-[172px]:hidden">{e.type} · </span>{span(e.start, e.end)}</span>
+                </button>
               )
             })}
           </div>
@@ -883,16 +810,16 @@ function Calendar({ term, week, setWeek, events, change, fits, edit, adding }: {
 /* ---------- Phone: the calendar full screen, the course flow in a sheet over it, small trays for choices ---------- */
 
 /** A Family-style tray: floats just inside the screen's edges, rises from below, dismissed by tapping outside. */
-function PhoneTray({ open, onOpenChange, label, scrim = true, children }: {
-  open: boolean; onOpenChange: (o: boolean) => void; label: string; scrim?: boolean; children: ReactNode
+function PhoneTray({ open, onOpenChange, label, children }: {
+  open: boolean; onOpenChange: (o: boolean) => void; label: string; children: ReactNode
 }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className={cn('anim-fade fixed inset-0 z-50', scrim && 'bg-foreground/30')} />
+        <Dialog.Backdrop className="anim-fade fixed inset-0 z-50 bg-foreground/30" />
         <Dialog.Popup
           aria-label={label}
-          className={cn('anim-tray fixed inset-x-[1rem] bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex flex-col gap-3 rounded-tray bg-card p-[1.5rem] text-card-foreground outline-none', !scrim && 'shadow-ui-lg')}
+          className="anim-tray fixed inset-x-[1rem] bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex flex-col gap-3 rounded-tray bg-card p-[1.5rem] text-card-foreground outline-none"
         >
           {children}
         </Dialog.Popup>
@@ -904,21 +831,18 @@ function PhoneTray({ open, onOpenChange, label, scrim = true, children }: {
 
 /**
  * The phone calendar: the whole week, 8 AM – 8 PM, full screen, scrolling; the course tray comes up over it. Swipe sideways
- * for another week (the classes stay put, they're the same every week; the dates move). Tap a class to open its course,
- * tap a conflict to see both sides and change one.
+ * for another week (the classes stay put, they're the same every week; the dates move). Tap a class to open its course.
  */
 const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize)
 /** The phone's hours: 7 AM on top, so mornings don't start against the edge, and on to 10 PM for evening classes. */
 const ROWS = [DAY[0] / 60 - 1, ...HOURS, DAY[1] / 60, DAY[1] / 60 + 1]
 
-function PhoneCalendar({ term, setTerm, week, setWeek, events, change, fits, edit, adding, openSearch, searching, trayOpen, search, list }: {
-  term: string; setTerm: (t: string) => void; week: number; setWeek: (w: number) => void; events: Block[]; change: (course: string, type: string) => void
-  fits: (course: string, type: string) => boolean; edit: (course: string, type: string) => void; adding: boolean
+function PhoneCalendar({ term, setTerm, week, setWeek, events, edit, adding, openSearch, searching, trayOpen, search, list }: {
+  term: string; setTerm: (t: string) => void; week: number; setWeek: (w: number) => void; events: Block[]
+  edit: (course: string, type: string) => void; adding: boolean
   openSearch: () => void; searching: boolean; trayOpen: boolean; search: ReactNode; list: ReactNode
 }) {
   const [weeksOpen, setWeeksOpen] = useState(false)
-  const [card, setCard] = useState<{ day: number; run: Block[] } | null>(null)
-  const [cardOpen, setCardOpen] = useState(false)
   const [dx, setDx] = useState(0)
   const swipe = useRef<{ x: number; y: number; t: number; on: boolean } | null>(null)
   const swiped = useRef(false)
@@ -927,7 +851,7 @@ function PhoneCalendar({ term, setTerm, week, setWeek, events, change, fits, edi
   const today = new Date().toDateString()
   const last = TERMS[term][1] - 1
   const placed = place(events, 1.5)
-  const spot = cardOpen && card ? card.run.map(x => x.key) : null // the conflict being looked at; everything else dims
+  const inset = (s: { top: string; height: string }) => ({ ...s, top: `calc(${s.top} + 1.5px)`, height: `calc(${s.height} - 3px)` }) // a sliver between back-to-back classes
   const previews = events.filter(e => e.preview || e.pop !== undefined) // being chosen, or just added (so the pop is seen)
 
   // A section being previewed scrolls into the part of the calendar the sheet leaves showing.
@@ -1088,55 +1012,30 @@ function PhoneCalendar({ term, setTerm, week, setWeek, events, change, fits, edi
               <div key={d} className={cn('relative border-l-(length:--border-width) border-border/50', placed[day].some(p => p.e.pop !== undefined) && 'z-1')}>
                 {/* Classes are placed on 8 AM – 8 PM; the 7 AM hour sits above, 8 – 10 PM below. */}
                 <div className="absolute inset-x-0 top-[5rem] bottom-[10rem]">
-                {placed[day].map(({ e, conflict, style }) => e.pop !== undefined && !conflict && (
-                  <Landing key={`${e.key}-land`} small e={e} style={{ ...style, top: `calc(${style.top} + 1.5px)`, height: `calc(${style.height} - 3px)` }} />
-                ))}
-                {placed[day].map(({ e, i, run, conflict, style }) => {
-                  // A conflict is one card: both codes on it and a red mark on its corner. Its later meetings draw nothing.
-                  if (conflict && i > 0) return null
-                  const box = conflict
-                    ? { ...style, left: style.right, top: `calc(${at(Math.min(...run.map(x => x.start)))} + 1.5px)`, height: `calc(${at(DAY[0] + Math.max(...run.map(x => x.end)) - Math.min(...run.map(x => x.start)))} - 3px)` }
-                    : { ...style, top: `calc(${style.top} + 1.5px)`, height: `calc(${style.height} - 3px)` }
-                  const preview = conflict ? run.some(x => x.preview) : e.preview
+                {placed[day].map(({ e, style }) => e.pop !== undefined && <Landing key={`${e.key}-land`} small e={e} style={inset(style)} />)}
+                {placed[day].map(({ e, shared, style }) => {
+                  const live = !adding && !e.preview
                   return (
                     <button
                       key={e.key}
-                      style={box}
-                      tabIndex={conflict || (!adding && !e.preview) ? 0 : -1}
-                      aria-label={conflict
-                        ? `Conflict, ${WEEKDAYS[day]}: ${run.map(x => `${x.code} ${x.type} ${x.section}, ${span(x.start, x.end)}`).join('; ')}`
-                        : `${e.code} ${e.type} ${e.section}, ${WEEKDAYS[day]} ${span(e.start, e.end)}`}
-                      onClick={() => {
-                        if (swiped.current) return
-                        if (conflict) { setCard({ day, run }); setCardOpen(true) }
-                        else if (!adding && !e.preview) edit(e.course, e.type)
-                      }}
+                      style={inset(style)}
+                      tabIndex={live ? 0 : -1}
+                      aria-disabled={!live || undefined}
+                      aria-label={`${e.code} ${e.type} ${e.section}, ${WEEKDAYS[day]} ${span(e.start, e.end)}`}
+                      onClick={() => !swiped.current && live && edit(e.course, e.type)}
                       className={cn(
                         // Two lines on purpose: the course code whole, then its section. A preview is dashed.
-                        'absolute flex flex-col rounded-[6px] px-[4px] py-[4px] text-left',
-                        e.pop !== undefined && !conflict ? 'anim-land' : 'anim-swap',
-                        'interactive transition-[opacity,scale,box-shadow,background-color,color] ease-sheet',
-                        conflict ? 'bg-conflict text-white' : cn('overflow-hidden', e.tone),
-                        preview && 'z-1',
-                        conflict && preview && 'bg-dashed',
-                        spot && (spot.includes(e.key) ? 'z-10 scale-103 shadow-ui-lg' : 'opacity-35'),
+                        'interactive absolute flex flex-col overflow-hidden rounded-[6px] py-[4px] text-left transition-[left,width,scale,background-color,color] ease-sheet',
+                        shared ? 'pl-[3px]' : 'px-[4px]',
+                        e.pop !== undefined ? 'anim-land' : 'anim-swap',
+                        e.tone,
                       )}
                     >
-                      {conflict ? (
-                        <>
-                          <span className="flex min-w-0 flex-col overflow-hidden">
-                            {new Set(run.map(x => x.code)).size === 1 // a course's own sections meeting at once: name it once, then the sections
-                              ? <><span data-code className="event-code truncate text-[12px] tracking-[-0.01em]">{run[0].code}</span><span className="event-meta truncate">{run.map(x => x.section).join(' · ')}</span></>
-                              : run.map(x => <span key={x.key} data-code className="event-code truncate text-[12px] tracking-[-0.01em]">{x.code}</span>)}
-                          </span>
-                          <span aria-hidden className="absolute -top-[0.6875rem] -right-1 flex size-4.5 items-center justify-center rounded-pill bg-background text-[0.6875rem] font-bold text-conflict shadow-ui-sm">!</span>
-                        </>
-                      ) : (
-                        <>
-                          <span data-code className="event-code truncate text-[12px] tracking-[-0.01em]">{e.code}</span>
-                          <span className="event-meta truncate">{e.section}</span>
-                        </>
-                      )}
+                      {/* Sharing a day, the code goes on two lines, subject over number, small enough for four letters. */}
+                      {shared
+                        ? <span className="event-code text-[10px] leading-[12px] tracking-[-0.01em]">{e.code}</span>
+                        : <span data-code className="event-code truncate text-[12px] tracking-[-0.01em]">{e.code}</span>}
+                      <span className={cn('event-meta truncate', shared && 'text-[10px] leading-[12px]')}>{e.section}</span>
                     </button>
                   )
                 })}
@@ -1156,10 +1055,6 @@ function PhoneCalendar({ term, setTerm, week, setWeek, events, change, fits, edi
         {list}
       </div>
       </div>
-      {/* No scrim: the calendar's own spotlight dims everything but the conflict. */}
-      <PhoneTray open={cardOpen} onOpenChange={setCardOpen} label="Conflict" scrim={false}>
-        {card && <ConflictCard day={card.day} run={card.run} fits={fits} adding={adding} onClose={() => setCardOpen(false)} change={(c, t) => { setCardOpen(false); change(c, t) }} />}
-      </PhoneTray>
     </main>
   )
 }

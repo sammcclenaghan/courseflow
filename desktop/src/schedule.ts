@@ -1,4 +1,4 @@
-// Section picking: which steps a course has, what conflicts, and how times read in the sidebar.
+// Section picking: which steps a course has, how classes share a day, and how times read in the sidebar.
 import { COURSES } from './catalog.ts'
 import { DAYS, range, slots, type Meeting } from './time.ts'
 
@@ -9,13 +9,16 @@ export const options = (code: string, type: string) => COURSES[code].sections.fi
 export const overlaps = (a: Meeting[], b: Meeting[]) =>
   a.some(x => b.some(y => x.day === y.day && x.start < y.end && y.start < x.end))
 
-/** Sorts one day's meetings into runs that overlap (chains included); a run of one is a plain block. */
-export function clusters<T extends { start: number; end: number }>(items: T[]): T[][] {
-  const out: T[][] = []
-  let end = -1
-  for (const x of [...items].sort((a, b) => a.start - b.start)) {
-    if (x.start < end) out.at(-1)!.push(x), end = Math.max(end, x.end)
-    else out.push([x]), end = x.end
+/** Lays out one day's meetings: ones that overlap (chains included) share the day's width, each in its own lane. */
+export function lanes<T extends { start: number; end: number }>(items: T[]): { e: T; lane: number; of: number }[] {
+  const out: { e: T; lane: number; of: number }[] = []
+  let group: typeof out = [], ends: number[] = [] // the run being laid out, and when each of its lanes is next free
+  for (const e of [...items].sort((a, b) => a.start - b.start || b.end - a.end)) {
+    if (ends.every(end => end <= e.start)) group = [], ends = []
+    const free = ends.findIndex(end => end <= e.start), lane = free < 0 ? ends.length : free
+    ends[lane] = e.end
+    group.push({ e, lane, of: 1 }); out.push(group.at(-1)!)
+    for (const g of group) g.of = ends.length
   }
   return out
 }
