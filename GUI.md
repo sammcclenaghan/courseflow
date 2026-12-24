@@ -29,7 +29,7 @@ Quiet: light headings, soft borders, color used sparingly. Hierarchy comes from 
 9. **Depth**: `shadow-ui-sm` buttons, `shadow-ui-md` cards, `shadow-ui-lg` menus, popovers and dialogs. Borders are `border-ui border-border` (stroke 1px).
 10. **States come from utilities**: `interactive` (hover, press 0.97, disabled), `focus-ring` (keyboard focus), `surface-input` (fields). Every clickable thing has hover, focus-visible, active and disabled states.
 11. **Motion comes from tokens**: presses 120ms, popups 170ms, toggles 150ms (snappy). Use `anim-pop`, `anim-dialog`, `anim-fade`, `anim-toggle` or `duration-(--dur-overlay) ease-overlay`. Animate transform and opacity only. Reduced motion is handled in theme.css.
-12. **Icons**: `<Icon name="…" />` from `app/components/ui/icon` only (Phosphor (@phosphor-icons/react), weight bold). Size them with text (default 1.15em) or `size-4`.
+12. **Icons**: `<Icon name="…" />` from `app/components/ui/icon` only (Phosphor, weight bold: the bold paths themselves, so the bundle carries one weight). Size them with text (default 1.15em) or `size-4`.
 13. **Light and dark**: both are defined. Never use `dark:` variants for color; the tokens switch with the `.dark` class on `<html>`.
 
 ## Type

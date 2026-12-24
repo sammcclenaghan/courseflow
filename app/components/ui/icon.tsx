@@ -1,37 +1,32 @@
 // Icons for this theme: Phosphor, bold. Use <Icon name="..."> everywhere so the whole app switches together.
-// Only the icons the app uses are here (each one is bundled): add a name to the map to use another.
-import {
-  CaretDown,
-  CaretLeft,
-  CaretRight,
-  CaretUp,
-  CaretUpDown,
-  Check,
-  Copy,
-  Hourglass,
-  ListChecks,
-  MagnifyingGlass,
-  SquaresFour,
-  User,
-  X,
-} from "@phosphor-icons/react";
-import type { ComponentType, SVGProps } from "preact/compat";
+// Only the icons the app uses are here, as the bold path alone: @phosphor-icons/react's components each carry all six
+// weights (some 1.5 kB an icon). To use another, copy its bold `d` from that package's dist/defs/<Name>.es.js
+// (or phosphoricons.com), on the same 256 grid.
+import type { SVGProps } from "preact/compat";
 import { cn } from "../../cn.ts";
 
 const icons = {
-  check: Check,
-  copy: Copy,
-  "chevron-down": CaretDown,
-  "chevron-up": CaretUp,
-  "chevron-left": CaretLeft,
-  "chevron-right": CaretRight,
-  "chevrons-up-down": CaretUpDown,
-  x: X,
-  search: MagnifyingGlass,
-  user: User,
-  hourglass: Hourglass,
-  grid: SquaresFour,
-  list: ListChecks,
+  check:
+    "M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z",
+  copy: "M216,28H88A12,12,0,0,0,76,40V76H40A12,12,0,0,0,28,88V216a12,12,0,0,0,12,12H168a12,12,0,0,0,12-12V180h36a12,12,0,0,0,12-12V40A12,12,0,0,0,216,28ZM156,204H52V100H156Zm48-48H180V88a12,12,0,0,0-12-12H100V52H204Z",
+  "chevron-down":
+    "M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z",
+  "chevron-up":
+    "M216.49,168.49a12,12,0,0,1-17,0L128,97,56.49,168.49a12,12,0,0,1-17-17l80-80a12,12,0,0,1,17,0l80,80A12,12,0,0,1,216.49,168.49Z",
+  "chevron-left":
+    "M168.49,199.51a12,12,0,0,1-17,17l-80-80a12,12,0,0,1,0-17l80-80a12,12,0,0,1,17,17L97,128Z",
+  "chevron-right":
+    "M184.49,136.49l-80,80a12,12,0,0,1-17-17L159,128,87.51,56.49a12,12,0,1,1,17-17l80,80A12,12,0,0,1,184.49,136.49Z",
+  "chevrons-up-down":
+    "M184.49,167.51a12,12,0,0,1,0,17l-48,48a12,12,0,0,1-17,0l-48-48a12,12,0,0,1,17-17L128,207l39.51-39.52A12,12,0,0,1,184.49,167.51Zm-96-79L128,49l39.51,39.52a12,12,0,0,0,17-17l-48-48a12,12,0,0,0-17,0l-48,48a12,12,0,0,0,17,17Z",
+  x: "M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z",
+  search:
+    "M232.49,215.51,185,168a92.12,92.12,0,1,0-17,17l47.53,47.54a12,12,0,0,0,17-17ZM44,112a68,68,0,1,1,68,68A68.07,68.07,0,0,1,44,112Z",
+  user: "M234.38,210a123.36,123.36,0,0,0-60.78-53.23,76,76,0,1,0-91.2,0A123.36,123.36,0,0,0,21.62,210a12,12,0,1,0,20.77,12c18.12-31.32,50.12-50,85.61-50s67.49,18.69,85.61,50a12,12,0,0,0,20.77-12ZM76,96a52,52,0,1,1,52,52A52.06,52.06,0,0,1,76,96Z",
+  hourglass:
+    "M204,75.64V40a20,20,0,0,0-20-20H72A20,20,0,0,0,52,40V76a20.1,20.1,0,0,0,8,16l48,36L60,164a20.1,20.1,0,0,0-8,16v36a20,20,0,0,0,20,20H184a20,20,0,0,0,20-20V180.36a20.13,20.13,0,0,0-7.94-16L147.9,128l48.16-36.4A20.13,20.13,0,0,0,204,75.64ZM180,212H76V182l52-39,52,39.33Zm0-138.35L128,113,76,74V44H180Z",
+  grid: "M100,36H56A20,20,0,0,0,36,56v44a20,20,0,0,0,20,20h44a20,20,0,0,0,20-20V56A20,20,0,0,0,100,36ZM96,96H60V60H96ZM200,36H156a20,20,0,0,0-20,20v44a20,20,0,0,0,20,20h44a20,20,0,0,0,20-20V56A20,20,0,0,0,200,36Zm-4,60H160V60h36Zm-96,40H56a20,20,0,0,0-20,20v44a20,20,0,0,0,20,20h44a20,20,0,0,0,20-20V156A20,20,0,0,0,100,136Zm-4,60H60V160H96Zm104-60H156a20,20,0,0,0-20,20v44a20,20,0,0,0,20,20h44a20,20,0,0,0,20-20V156A20,20,0,0,0,200,136Zm-4,60H160V160h36Z",
+  list: "M228,128a12,12,0,0,1-12,12H128a12,12,0,0,1,0-24h88A12,12,0,0,1,228,128ZM128,76h88a12,12,0,0,0,0-24H128a12,12,0,0,0,0,24Zm88,104H128a12,12,0,0,0,0,24h88a12,12,0,0,0,0-24ZM79.51,39.51,56,63l-7.51-7.52a12,12,0,0,0-17,17l16,16a12,12,0,0,0,17,0l32-32a12,12,0,0,0-17-17Zm0,64L56,127l-7.51-7.52a12,12,0,1,0-17,17l16,16a12,12,0,0,0,17,0l32-32a12,12,0,0,0-17-17Zm0,64L56,191l-7.51-7.52a12,12,0,1,0-17,17l16,16a12,12,0,0,0,17,0l32-32a12,12,0,0,0-17-17Z",
 } as const;
 
 export type IconName = keyof typeof icons;
@@ -41,13 +36,18 @@ export type IconProps = { name: IconName; className?: string } & Omit<
 >;
 
 export function Icon({ name, className, ...props }: IconProps) {
-  const C = icons[name] as ComponentType<Record<string, unknown>>;
   return (
-    <C
+    <svg
       aria-hidden
+      xmlns="http://www.w3.org/2000/svg"
+      width="1em"
+      height="1em"
+      fill="currentColor"
+      viewBox="0 0 256 256"
       className={cn("size-[1.15em] shrink-0", className)}
-      weight="bold"
       {...props}
-    />
+    >
+      <path d={icons[name]} />
+    </svg>
   );
 }
