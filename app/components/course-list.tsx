@@ -62,6 +62,9 @@ function OnSchedule() {
   );
 }
 
+/** The loading list's rows: how wide each one's title is, in % of the row. */
+const SKELETON = [58, 72, 46, 64, 80, 52, 68];
+
 /** How many courses the list draws at first, and how many more each time its end scrolls into sight. */
 const PAGE = 60;
 
@@ -226,6 +229,26 @@ export function CourseList({
           </button>
         ))}
         {shown.length < found.length && <div ref={more} className="h-px" />}
+        {/* While the courses are on their way: where they'll be, as grey lines the size of a course's two. */}
+        {!shown.length &&
+          status === "loading" &&
+          SKELETON.map((w) => (
+            <div
+              key={w}
+              aria-hidden
+              className="anim-swap flex flex-col px-3 py-3.5 motion-safe:animate-pulse"
+            >
+              <span className="flex h-6 items-center">
+                <span className="h-3 w-16 rounded-pill bg-muted" />
+              </span>
+              <span className="flex h-6 items-center">
+                <span
+                  className="h-3 rounded-pill bg-muted"
+                  style={{ width: `${w}%` }}
+                />
+              </span>
+            </div>
+          ))}
         {!shown.length && (
           <div className="flex flex-col items-start gap-3 px-3 py-6 text-base text-muted-foreground">
             {status === "failed" ? (
@@ -240,13 +263,13 @@ export function CourseList({
                   Try again
                 </Button>
               </>
+            ) : status === "loading" ? (
+              <output className="sr-only">Loading courses…</output>
             ) : (
               <p>
-                {status === "loading"
-                  ? "Loading courses…"
-                  : courses.length
-                    ? `No courses in ${termName(term)} match “${query.trim()}”.`
-                    : `No courses are offered in ${termName(term)}.`}
+                {courses.length
+                  ? `No courses in ${termName(term)} match “${query.trim()}”.`
+                  : `No courses are offered in ${termName(term)}.`}
               </p>
             )}
           </div>

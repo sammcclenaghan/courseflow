@@ -193,12 +193,14 @@ export function PhoneCalendar({
               onClick={() => setWeeksOpen(true)}
               className="interactive focus-ring -mx-1.5 flex min-w-0 items-baseline gap-2 rounded-lg px-1.5 py-1"
             >
-              <span
-                key={`${term}-${week}`}
-                className="anim-swap shrink-0 text-[1.125rem] leading-6 font-strong"
-              >
-                {span && `Week ${week + 1}`}
-              </span>
+              {span && (
+                <span
+                  key={`${term}-${week}`}
+                  className="anim-swap shrink-0 text-[1.125rem] leading-6 font-strong"
+                >
+                  {`Week ${week + 1}`}
+                </span>
+              )}
               <span className="flex items-center gap-1 text-base whitespace-nowrap text-muted-foreground">
                 {termName(term)}
                 <Icon name="chevron-down" className="size-3.5" />
