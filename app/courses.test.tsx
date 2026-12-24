@@ -16,7 +16,10 @@ const show = (visible: boolean) => {
   document.dispatchEvent(new Event("visibilitychange"));
 };
 /** Lets time pass, the answers arrive and the hook draw them. */
-const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+const pass = (ms: number) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
 const settle = () => pass(0);
 
 beforeEach(() => {
