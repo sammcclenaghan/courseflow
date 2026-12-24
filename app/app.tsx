@@ -389,12 +389,27 @@ export function App() {
       },
     ).finished.then(then);
   };
-  // Esc steps out of the flow from anywhere.
-  const onEscape = useRef(close);
-  onEscape.current = close;
+  /** To the search field, from wherever the flow is (wide, the list comes back first, and the field with it). */
+  const find = () => {
+    if (phone || view.page === "list") return searchInput.current?.focus();
+    opener.current = "search";
+    (document.activeElement as HTMLElement | null)?.blur();
+    leave({ page: "list" });
+  };
+  // Esc steps out of the flow from anywhere; ⌘K (or /) jumps to the search.
+  const keys = useRef({ close, find });
+  keys.current = { close, find };
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) =>
-      e.key === "Escape" && !e.defaultPrevented && onEscape.current();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) keys.current.close();
+      else if (
+        (e.key === "k" && (e.metaKey || e.ctrlKey)) ||
+        (e.key === "/" && document.activeElement === document.body)
+      ) {
+        e.preventDefault();
+        keys.current.find();
+      }
+    };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, []);
@@ -587,13 +602,7 @@ export function App() {
             {flow}
           </section>
         )}
-        {empty && !searching && (
-          <EmptyWeek
-            term={term}
-            phone
-            find={() => searchInput.current?.focus()}
-          />
-        )}
+        {empty && <EmptyWeek term={term} phone away={searching} find={find} />}
         {view.page === "list" && pill}
       </div>
     );
@@ -651,13 +660,7 @@ export function App() {
           edit={edit}
           adding={adding}
         />
-        {empty && (
-          <EmptyWeek
-            term={term}
-            phone={false}
-            find={() => searchInput.current?.focus()}
-          />
-        )}
+        {empty && <EmptyWeek term={term} phone={false} find={find} />}
       </div>
       {pill}
     </div>

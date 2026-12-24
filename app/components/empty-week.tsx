@@ -9,17 +9,22 @@ const GHOSTS = ["mt-0 h-7", "mt-4 h-10", "mt-1.5 h-6"];
 export function EmptyWeek({
   term,
   phone,
+  away,
   find,
 }: {
   term: string;
   phone: boolean;
+  /** Phone: the search page is up, and this goes the way the calendar under it does. */
+  away?: boolean;
   /** Puts the cursor in the search field. */
   find: () => void;
 }) {
   return (
     <div
+      inert={away}
       className={cn(
-        "pointer-events-none absolute inset-0 z-1 flex items-center justify-center",
+        "pointer-events-none absolute inset-0 z-1 flex items-center justify-center ease-sheet transition-[opacity,translate]",
+        away && "translate-y-4 opacity-0",
         phone ? "pl-[3rem]" : "pl-[3.25rem]", // centred on the days, not the hours beside them
       )}
     >

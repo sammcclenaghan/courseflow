@@ -123,21 +123,6 @@ export function CourseList({
     return () => seen.disconnect();
   }, [of, shown.length]);
 
-  // ⌘K (or /) jumps to the search from anywhere.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (
-        (e.key === "k" && (e.metaKey || e.ctrlKey)) ||
-        (e.key === "/" && document.activeElement === document.body)
-      ) {
-        e.preventDefault();
-        input.current?.focus();
-      }
-    };
-    addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
-  }, [input]);
-
   const termSelect = terms.length > 0 && (
     <Select
       value={term}

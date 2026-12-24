@@ -174,7 +174,7 @@ export function PhoneCalendar({
     const start = Math.min(...these.map((e) => e.start));
     const end = Math.max(...these.map((e) => e.end));
     if (px(start) < el.scrollTop || px(end) > el.scrollTop + room)
-      el.scrollTo({ top: px(start) - 2 * rem(), behavior: "smooth" });
+      el.scrollTo({ top: px(start) - 2 * rem() }); // smoothly, unless motion is reduced (the scroller's class)
   }, [previewed, first]);
 
   return (
@@ -393,7 +393,7 @@ export function PhoneCalendar({
           {/* A fixed 5rem an scrolling. */}
           <div
             ref={scroller}
-            className="event-type min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
+            className="event-type min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain motion-safe:scroll-smooth"
           >
             <div
               style={{ height: `${rows.length * 5}rem` }}
