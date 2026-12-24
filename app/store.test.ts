@@ -1,22 +1,24 @@
 import { describe, expect, it } from "vitest";
 import {
+  draft,
+  drop,
   entries,
-  held,
   notice,
-  opened,
+  offered,
   picks,
-  remember,
+  place,
   restore,
+  sections,
   setEntries,
   term,
-  toSave,
+  terms,
   undoable,
 } from "./store.ts";
 
 describe("restore", () => {
   const entry = { code: "CSC225", crns: ["10780"], color: 0 };
 
-  it("reads a saved plan", () => {
+  it("reads a saved plan, as the first site saved it too", () => {
     const text = JSON.stringify({
       term: "202701",
       picks: { "202701": [entry] },
@@ -89,40 +91,77 @@ describe("undoable", () => {
   });
 });
 
-describe("remember", () => {
-  it("keeps the panel a course was opened from, through linked courses", () => {
-    remember("/list/mind");
-    remember("/course/PSYC251");
-    remember("/course/PSYC100A");
-    remember("/register");
-    expect(opened.from).toBe("/list/mind");
-    remember("/search");
-    expect(opened.from).toBe("/search");
+describe("place and drop", () => {
+  const csc = { code: "CSC225", crns: ["10780"], color: 0 };
+  const math = { code: "MATH122", crns: ["20001"], color: 1 };
+
+  it("adds a course in the first free colour, and changes one in place", () => {
+    term.value = "202609";
+    picks.value = { "202609": [math] };
+    place({ ...draft("CSC225"), crns: ["10780"] });
+    expect(entries.value).toEqual([math, csc]);
+    place({ ...draft("MATH122"), crns: ["20002"] });
+    expect(entries.value).toEqual([{ ...math, crns: ["20002"] }, csc]);
+    expect(notice.value).toBeNull(); // nothing lost, nothing to undo
+  });
+
+  it("moves a course to another term in its colour, and back on undo", () => {
+    const phil = { code: "PHIL100", crns: ["30001"], color: 4 };
+    term.value = "202701"; // the move's picker shows the term it's going to
+    picks.value = { "202609": [csc, phil, math], "202701": [csc] };
+    place({ ...phil, crns: ["40001"] }, "202701", "202609");
+    expect(picks.value).toEqual({
+      "202609": [csc, math],
+      "202701": [csc, { ...phil, crns: ["40001"] }],
+    });
+    expect(notice.value?.text).toBe("Moved PHIL 100 to Spring 2027");
+    notice.value?.undo();
+    expect(term.value).toBe("202609");
+    expect(picks.value["202609"]).toEqual([csc, phil, math]);
+    expect(picks.value["202701"]).toEqual([csc]);
+  });
+
+  it("gives a moved course a free colour when its own is taken", () => {
+    picks.value = { "202609": [csc], "202701": [{ ...math, color: 0 }] };
+    place({ ...csc, crns: ["50001"] }, "202701", "202609");
+    expect(picks.value["202701"].at(-1)).toEqual({
+      ...csc,
+      crns: ["50001"],
+      color: 1,
+    });
+  });
+
+  it("removes a course, and puts it back where it was", () => {
+    term.value = "202609";
+    picks.value = { "202609": [csc, math] };
+    drop("CSC225");
+    expect(entries.value).toEqual([math]);
+    expect(notice.value?.text).toBe("Removed CSC 225");
+    notice.value?.undo();
+    expect(entries.value).toEqual([csc, math]);
   });
 });
 
-describe("toSave", () => {
-  const csc = { code: "CSC225", crns: ["10780"], color: 0 };
-  const preview = { ...csc, crns: ["10781"] };
-  const math = { code: "MATH100", crns: ["21000"], color: 1 };
-
-  it("saves a held course as it was in place of its preview", () => {
-    term.value = "202701";
-    picks.value = { "202701": [preview], "202609": [csc] };
-    held.value = { term: "202701", from: csc, to: preview };
-    expect(toSave.value.picks).toEqual({ "202701": [csc], "202609": [csc] });
-    held.value = null;
-    expect(toSave.value.picks["202701"]).toEqual([preview]);
-  });
-
-  it("saves everything else as it is, like a course another tab added", () => {
-    term.value = "202701";
-    held.value = { term: "202701", from: csc, to: preview };
-    picks.value = { "202701": [preview, math] };
-    expect(toSave.value.picks["202701"]).toEqual([csc, math]);
-    // The other tab's picks replace the preview: they save as they came.
-    picks.value = { "202701": [{ ...csc }, math] };
-    expect(toSave.value.picks["202701"]).toEqual([csc, math]);
-    held.value = null;
+describe("offered", () => {
+  it("names the loaded terms that have sections for a course", () => {
+    terms.value = ["202609", "202701", "202705"];
+    sections.value = {
+      "202609": { CSC225: [] },
+      "202701": {
+        CSC225: [
+          {
+            crn: "1",
+            number: "A01",
+            type: "Lecture",
+            group: null,
+            delivery: null,
+            campus: null,
+            meetings: [],
+          },
+        ],
+      },
+    };
+    expect(offered("CSC225")).toEqual(["202701"]);
+    expect(offered("MATH122")).toEqual([]);
   });
 });

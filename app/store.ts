@@ -1,12 +1,25 @@
-// The app's state, as signals: the term being planned, each term's picks, and
-// the loaded data. Picks and the term persist in localStorage. Call start()
+// The app's state, as signals: the term being planned, each term's schedule, and
+// the loaded data. Schedules and the term persist in localStorage. Call start()
 // once, before the first render (main.tsx does).
 import { computed, effect, signal } from "@preact/signals";
+import { displayCode } from "../catalog/codes.ts";
 import type { TermSections } from "../catalog/terms.ts";
 import { loadSections, loadTerms } from "./data.ts";
-import { blocks, clashes, type Entry, swap } from "./schedule.ts";
+import { termName } from "./format.ts";
+import {
+  blocks,
+  clashes,
+  type Entry,
+  freeColor,
+  put,
+  remove,
+} from "./schedule.ts";
+import { span } from "./weeks.ts";
 
-/** Bump the version when the saved shape changes, and read the old one in restore. */
+/**
+ * Bump the version when the saved shape changes, and read the old one in restore. Still v1: the new design keeps
+ * the shape the first site saved (each term's courses as { code, crns, color }), so those plans open as they are.
+ */
 const KEY = "courseflow:v1";
 const TERM = /^\d{4}(01|05|09)$/;
 
@@ -54,45 +67,37 @@ export const term = signal("");
 export const picks = signal<Record<string, Entry[]>>({});
 /** Each loaded term's sections. */
 export const sections = signal<Record<string, TermSections>>({});
-/** The search field's text. Not saved. */
-export const query = signal("");
-/** The panel a course page was opened from (search, Explore, a list), so its back goes there. Not saved. */
-export const opened = { from: "/search" };
-/** Notes a panel that links to courses as the one to go back to; a course's own prerequisite links keep the first. */
-export function remember(path: string) {
-  if (path === "/" || ["/search", "/list/"].some((p) => path.startsWith(p)))
-    opened.from = path;
-}
-
 /** The current term's courses, in the order they were added. */
 export const entries = computed(() => picks.value[term.value] ?? []);
 /** The current term's sections, or undefined while they load. */
 export const termSections = computed(() => sections.value[term.value]);
-/** The current week's timed meetings and its clashes. */
-export const weekBlocks = computed(() =>
+/** The current term's teaching dates and weeks, or null while its sections load (or if it has no meetings). */
+export const termSpan = computed(() =>
+  termSections.value ? span(termSections.value) : null,
+);
+/**
+ * Every timed meeting of the current term's picks, all term long, and the clashes among them. For one week's
+ * classes, pass the blocks to week() with that week's Monday (schedule.ts).
+ */
+export const termBlocks = computed(() =>
   termSections.value ? blocks(entries.value, termSections.value) : [],
 );
-export const weekClashes = computed(() => clashes(weekBlocks.value));
+export const termClashes = computed(() => clashes(termBlocks.value));
 
 /**
- * The preview showing in week-flow's tray: one course's entry as it was (`from`) and as previewed (`to`). Saved as it
- * was, so a tab closed mid-preview keeps nothing nobody pressed Done on, and everything else saves as it is.
+ * The terms that offer a course, oldest first, among the terms whose sections have loaded: call loadEveryTerm()
+ * when a course opens, and this fills in as they arrive.
  */
-export const held = signal<{ term: string; from: Entry; to: Entry } | null>(
-  null,
-);
-/** What goes into localStorage. */
-export const toSave = computed(() => {
-  const h = held.value;
-  const list = h && picks.value[h.term];
-  return {
-    term: term.value,
-    picks:
-      h && list
-        ? { ...picks.value, [h.term]: swap(list, h.to, h.from) }
-        : picks.value,
+export const offered = (code: string) =>
+  terms.value.filter((t) => sections.value[t]?.[code]?.length);
+
+/** The course as it is on a term's schedule, or a blank one to choose sections into (see choose in schedule.ts). */
+export const draft = (code: string, on = term.value): Entry =>
+  picks.value[on]?.find((entry) => entry.code === code) ?? {
+    code,
+    crns: [],
+    color: 0,
   };
-});
 
 /**
  * Replaces the current term's picks, e.g. setEntries(add(entries.value, …)).
@@ -105,11 +110,7 @@ export function setEntries(next: Entry[], code = term.value) {
 /** A change that can be undone: what it was, and how things stood just after it. */
 export type Undo = {
   text: string;
-  /** The term it changed. */
-  term: string;
   at: Record<string, Entry[]>;
-  /** A course it took out, and where it was, so a list can offer the undo in its place. */
-  removed?: { entry: Entry; index: number };
   undo: () => void;
 };
 const latest = signal<Undo | null>(null);
@@ -121,28 +122,61 @@ export const notice = computed(() =>
 /**
  * Makes a change to the picks that can be taken back, e.g.
  * undoable("Week cleared", () => setEntries([])). Undo puts every term's picks
- * back as they were, and the term too, so you see what came back. Any later
- * change to the picks retires the undo, so it never overwrites newer work.
+ * back as they were, and shows the term `back` (the one on screen, unless told otherwise), so you see what came
+ * back. Any later change to the picks retires the undo, so it never overwrites newer work.
  */
-export function undoable(
-  text: string,
-  change: () => void,
-  removed?: Undo["removed"],
-) {
+export function undoable(text: string, change: () => void, back = term.value) {
   const before = picks.value;
-  const was = term.value;
   change();
   latest.value = {
     text,
-    term: was,
     at: picks.value,
-    removed,
     undo() {
       latest.value = null;
-      term.value = was;
+      term.value = back;
       picks.value = before;
     },
   };
+}
+
+/**
+ * Puts a course with its chosen sections on a term's schedule: new at the end in the first free colour, or in its
+ * own place and colour if it's there already (a changed section). Moving it `from` another term takes it off that
+ * one in the same step, keeps its colour if that's free here, and can be undone (the undo shows `from` again).
+ */
+export function place(entry: Entry, to = term.value, from?: string) {
+  const change = () => {
+    const all = picks.value;
+    const list = all[to] ?? [];
+    const was = from
+      ? all[from]?.find((e) => e.code === entry.code)
+      : undefined;
+    const color =
+      list.find((e) => e.code === entry.code)?.color ??
+      freeColor(list, was?.color);
+    picks.value = {
+      ...all,
+      ...(from &&
+        from !== to && { [from]: remove(all[from] ?? [], entry.code) }),
+      [to]: put(list, { ...entry, color }),
+    };
+  };
+  if (from && from !== to)
+    undoable(
+      `Moved ${displayCode(entry.code)} to ${termName(to)}`,
+      change,
+      from,
+    );
+  else change();
+}
+
+/** Takes a course off a term's schedule, with an undo that puts it back where it was. */
+export function drop(code: string, from = term.value) {
+  undoable(
+    `Removed ${displayCode(code)}`,
+    () => setEntries(remove(picks.value[from] ?? [], code), from),
+    from,
+  );
 }
 
 /** A data file didn't load (offline, say): the week offers to try again. */
@@ -167,7 +201,10 @@ export function retry() {
   loadTerm(term.peek());
 }
 
-/** Loads a term's sections into `sections`, once; e.g. to say which terms offer a course. */
+/** Loads every term's sections, so offered() can say which terms have a course (about 40KB gzipped a term). */
+export const loadEveryTerm = () => terms.peek().forEach(loadTerm);
+
+/** Loads a term's sections into `sections`, once. */
 export function loadTerm(code: string) {
   if (code && !sections.peek()[code])
     loadSections(code).then(
@@ -193,7 +230,7 @@ export function start() {
   effect(() => loadTerm(term.value));
 
   effect(() => {
-    const value = JSON.stringify(toSave.value);
+    const value = JSON.stringify({ term: term.value, picks: picks.value });
     try {
       localStorage.setItem(KEY, value);
       saved.value = true;

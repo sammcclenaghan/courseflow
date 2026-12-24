@@ -1,22 +1,25 @@
 import { describe, expect, it } from "vitest";
 import type { Meeting, Section, TermSections } from "../catalog/terms.ts";
 import {
-  add,
-  addCourse,
   blocks,
+  choose,
   clashes,
   clashesOf,
   type Entry,
   easiest,
   fits,
-  lowestSections,
+  freeColor,
+  hours,
   missingTypes,
   onWeek,
+  options,
+  put,
   registration,
   remove,
-  rowChoice,
   rows,
-  swap,
+  settle,
+  steps,
+  week as weekOf,
   withChoice,
   wouldClash,
 } from "./schedule.ts";
@@ -68,37 +71,21 @@ const week: Entry[] = [
   { code: "STAT260", crns: ids("STAT260", ["A02"]), color: 1 },
 ];
 
-describe("add and remove", () => {
-  it("adds a course once, on its lowest sections, in the first free colour", () => {
-    const one = add([], "SENG265", sections.SENG265);
-    expect(one).toEqual([
-      { code: "SENG265", crns: ids("SENG265", ["A01", "B03"]), color: 0 },
-    ]);
-    expect(add(one, "SENG265", sections.SENG265)).toBe(one);
-    const gap = remove(add(one, "STAT260", sections.STAT260), "SENG265");
-    expect(add(gap, "SENG265", sections.SENG265).at(-1)?.color).toBe(0);
+describe("put and remove", () => {
+  const seng = week[0];
+  it("adds a course at the end, and changes one in its own place", () => {
+    const changed = { ...seng, crns: ids("SENG265", ["A01", "B05"]) };
+    expect(put(week, changed)).toEqual([changed, week[1]]);
+    expect(put([week[1]], seng)).toEqual([week[1], seng]);
+    expect(remove(week, "SENG265")).toEqual([week[1]]);
   });
-});
 
-describe("swap", () => {
-  it("swaps one entry by identity and leaves the rest", () => {
-    const a = { code: "CSC110", crns: ["1"], color: 0 };
-    const b = { code: "MATH100", crns: ["2"], color: 1 };
-    const a2 = { ...a, crns: ["3"] };
-    expect(swap([a, b], a, a2)).toEqual([a2, b]);
-    expect(swap([{ ...a }, b], a, a2)).toEqual([a, b]); // a copy isn't the entry
-  });
-});
-
-describe("lowestSections", () => {
-  it("keeps every pick in the lowest section's link group", () => {
-    const linked = [
-      section("A01", "Lecture", [], "2"),
-      section("A02", "Lecture", [], "1"),
-      section("T01", "Tutorial", [], "1"),
-      section("T02", "Tutorial", [], "2"),
-    ];
-    expect(lowestSections(linked).map((s) => s.number)).toEqual(["A01", "T02"]);
+  it("gives a course the first free colour, or its own while that's free", () => {
+    expect(freeColor([])).toBe(0);
+    expect(freeColor(week)).toBe(2);
+    expect(freeColor(remove(week, "SENG265"))).toBe(0);
+    expect(freeColor(week, 5)).toBe(5); // moved from another term in colour 5
+    expect(freeColor(week, 1)).toBe(2); // …but STAT 260 has colour 1 here
   });
 });
 
@@ -323,18 +310,68 @@ describe("withChoice", () => {
     expect(withChoice(start, "CSC110", b24, all)).toEqual(start);
   });
 
-  it("picks a row's section that goes with the lecture", () => {
-    const [a01, , b01] = csc110;
-    expect(rowChoice([b01, b02], [a01, b01], csc110)).toBe(b01);
-    expect(rowChoice([b24, b02], [a01, b01], csc110)).toBe(b02);
-    expect(rowChoice([b24], [a01, b01], csc110)).toBeUndefined();
-    expect(rowChoice([a16], [a01, b01], csc110)).toBe(a16);
-  });
-
   it("knows what's still missing", () => {
     expect(missingTypes([a16], csc110)).toEqual(["Lab"]);
     expect(missingTypes([a16, b24], csc110)).toEqual([]);
     expect(missingTypes([], csc110)).toEqual(["Lecture"]);
+    expect(missingTypes([], [])).toEqual([]); // no longer offered
+  });
+
+  it("offers any lecture, and only the labs that go with the one picked", () => {
+    const [a01, , b01] = csc110;
+    const numbers = (list: Section[]) => list.map((s) => s.number);
+    expect(numbers(options(csc110, "Lecture", []))).toEqual(["A01", "A16"]);
+    expect(numbers(options(csc110, "Lab", []))).toEqual([]);
+    expect(numbers(options(csc110, "Lab", [a01]))).toEqual(["B01", "B02"]);
+    expect(numbers(options(csc110, "Lab", [a16, b01]))).toEqual(["B24"]);
+    expect(numbers(options(csc110, "Lecture", [a01, b01]))).toEqual([
+      "A01",
+      "A16",
+    ]);
+  });
+
+  it("builds a course up from nothing, one choice at a time", () => {
+    const draft = { code: "CSC110", crns: [], color: 3 };
+    expect(choose(draft, b24, csc110)).toBe(draft); // no lecture yet
+    const lecture = choose(draft, a16, csc110);
+    expect(choose(lecture, b24, csc110)).toEqual({
+      code: "CSC110",
+      crns: ["A16", "B24"],
+      color: 3,
+    });
+  });
+
+  it("fills in what's no choice, and stops at what is", () => {
+    const draft = { code: "CSC110", crns: [], color: 0 };
+    expect(settle(draft, csc110)).toBe(draft); // two lectures
+    // A16 has one lab; A01 has two.
+    expect(settle(choose(draft, a16, csc110), csc110).crns).toEqual([
+      "A16",
+      "B24",
+    ]);
+    expect(settle(choose(draft, csc110[0], csc110), csc110).crns).toEqual([
+      "A01",
+    ]);
+    const single = [section("A01", "Lecture"), section("T01", "Tutorial")];
+    expect(settle({ code: "X", crns: [], color: 0 }, single).crns).toEqual([
+      "A01",
+      "T01",
+    ]);
+    expect(settle(draft, [])).toBe(draft);
+  });
+
+  it("lists the types to choose, by the lecture picked", () => {
+    // MECH 580's shape: one lecture comes with a lab, the other with a tutorial.
+    const mixed = [
+      section("A01", "Lecture Topic", [], "1"),
+      section("A02", "Lecture Topic", [], "2"),
+      section("B01", "Lab", [], "1"),
+      section("T01", "Tutorial", [], "2"),
+    ];
+    expect(steps(mixed)).toEqual(["Lecture Topic", "Lab", "Tutorial"]);
+    expect(steps(mixed, [mixed[0]])).toEqual(["Lecture Topic", "Lab"]);
+    expect(steps(mixed, [mixed[1]])).toEqual(["Lecture Topic", "Tutorial"]);
+    expect(steps([])).toEqual([]);
   });
 });
 
@@ -346,8 +383,8 @@ describe("onWeek", () => {
     const tba = { days: [], time: null, ...FALL };
     expect(onWeek(section("A01", "Lecture", [tba]))).toBe(false);
     expect(onWeek(section("A01", "Lecture", [at([6], 600, 650)]))).toBe(false);
-    const day = { startDate: "2026-10-03", endDate: "2026-10-03" };
-    expect(onWeek(section("B01", "Lab", [at([5], 600, 650, day)]))).toBe(false);
+    const day = { startDate: "2026-10-02", endDate: "2026-10-02" };
+    expect(onWeek(section("B01", "Lab", [at([5], 600, 650, day)]))).toBe(true);
     expect(onWeek(section("A01", "Lecture", [tba, at([0, 2], 600, 650)]))).toBe(
       true,
     );
@@ -364,69 +401,87 @@ describe("registration", () => {
   });
 });
 
-describe("addCourse", () => {
-  const stat = [week[1]]; // STAT 260 A02: Tue Wed Fri 12:30 – 1:20pm
-  const crns = (entries: Entry[], code: string) =>
-    entries
-      .find((e) => e.code === code)
-      ?.crns.map((crn) => crn.split("-")[1])
-      .toSorted();
-
-  it("skips a lab that would clash for the first one that fits", () => {
-    // B03 (Tue) and B04 (Wed) meet with STAT 260 A02; B05 (Thu) is free.
-    expect(crns(addCourse(stat, "SENG265", sections), "SENG265")).toEqual([
-      "A01",
-      "B05",
-    ]);
-  });
-
-  it("tries the next lecture when the first can't fit", () => {
-    const seng = [{ code: "SENG265", crns: ids("SENG265", ["A01"]), color: 0 }];
-    // STAT 260 A01 meets with SENG 265's lecture; A02 doesn't.
-    expect(crns(addCourse(seng, "STAT260", sections), "STAT260")).toEqual([
-      "A02",
-    ]);
-  });
-
-  it("falls back to the lowest sections when nothing fits", () => {
-    const full = [
-      { code: "SENG265", crns: ids("SENG265", ["A01"]), color: 0 },
-      { code: "X", crns: ["X-A01"], color: 1 },
-    ];
-    const all = {
-      ...sections,
-      X: course("X", [section("A01", "Lecture", [at([2, 3, 5], 750, 800)])]),
-    };
-    const next = addCourse(full, "STAT260", all);
-    expect(crns(next, "STAT260")).toEqual(["A01"]);
-    expect(next.at(-1)?.color).toBe(2);
-  });
-
-  it("keeps a chosen section and fills in around it", () => {
-    expect(
-      crns(addCourse([], "SENG265", sections, sections.SENG265[3]), "SENG265"),
-    ).toEqual(["A01", "B05"]);
-  });
-
-  it("follows a chosen lab's link group to its lecture", () => {
-    const linked: TermSections = {
-      C: course("C", [
-        section("A01", "Lecture", [at([1], 510, 560)], "1"),
-        section("A02", "Lecture", [at([2], 510, 560)], "2"),
-        section("B01", "Lab", [at([3], 510, 560)], "1"),
-        section("B02", "Lab", [at([4], 510, 560)], "2"),
+describe("week", () => {
+  const on = (date: string) => ({ startDate: date, endDate: date });
+  const term: TermSections = {
+    // Classes start on Wednesday, Sep 9.
+    A100: course("A100", [
+      section("A01", "Lecture", [at([1, 3, 4], 600, 650)]),
+    ]),
+    // A lab every other Monday, each meeting its own date.
+    B100: course("B100", [
+      section("B01", "Lab", [
+        at([1], 870, 1040, on("2026-09-28")),
+        at([1], 870, 1040, on("2026-10-19")),
       ]),
-    };
-    expect(crns(addCourse([], "C", linked, linked.C[3]), "C")).toEqual([
-      "A02",
-      "B02",
+    ]),
+    // The first half of term, and a Saturday field trip.
+    C100: course("C100", [
+      section("A01", "Lecture", [
+        at([2, 6], 510, 590, {
+          startDate: "2026-09-09",
+          endDate: "2026-10-20",
+        }),
+      ]),
+    ]),
+  };
+  const all = blocks(
+    ["A100", "B100", "C100"].map((code, color) => ({
+      code,
+      crns: [term[code][0].crn],
+      color,
+    })),
+    term,
+  );
+  const shown = (monday: string) =>
+    weekOf(all, monday).map((c) => `${c.block.code} ${c.day} ${c.start}`);
+
+  it("starts each class on its first real date", () => {
+    // Sep 7 and 8 are before classes start; C100's Tuesday is too.
+    expect(shown("2026-09-07")).toEqual(["A100 2 600", "A100 3 600"]);
+    expect(shown("2026-09-14")).toEqual([
+      "A100 0 600",
+      "A100 2 600",
+      "A100 3 600",
+      "C100 1 510",
     ]);
-    expect(crns(addCourse([], "C", linked), "C")).toEqual(["A01", "B01"]);
   });
 
-  it("adds nothing twice, and nothing that isn't offered", () => {
-    expect(addCourse(week, "SENG265", sections)).toBe(week);
-    expect(addCourse(week, "NOPE100", sections)).toBe(week);
+  it("shows a class on single dates in those weeks only", () => {
+    expect(shown("2026-09-21")).not.toContain("B100 0 870");
+    expect(shown("2026-09-28")).toContain("B100 0 870");
+    expect(shown("2026-10-05")).not.toContain("B100 0 870");
+    expect(shown("2026-10-19")).toContain("B100 0 870");
+  });
+
+  it("stops a class on its last date, and has no weekend", () => {
+    expect(shown("2026-10-19")).toContain("C100 1 510"); // Tuesday, Oct 20
+    expect(shown("2026-10-26")).toEqual([
+      "A100 0 600",
+      "A100 2 600",
+      "A100 3 600",
+    ]);
+    expect(shown("2026-12-07")).toEqual(["A100 0 600"]); // the last Monday
+    expect(shown("2026-12-14")).toEqual([]);
+  });
+});
+
+describe("hours", () => {
+  it("runs 8am to 8pm, or as late and early as the classes do", () => {
+    expect(hours([])).toEqual([480, 1200]);
+    expect(hours(blocks(week, sections))).toEqual([480, 1200]);
+    const evening: TermSections = {
+      A100: course("A100", [section("A01", "Lecture", [at([1], 450, 530)])]),
+      B100: course("B100", [section("A01", "Lecture", [at([3], 1110, 1280)])]),
+    };
+    const late = blocks(
+      [
+        { code: "A100", crns: ["A100-A01"], color: 0 },
+        { code: "B100", crns: ["B100-A01"], color: 1 },
+      ],
+      evening,
+    );
+    expect(hours(late)).toEqual([420, 1320]); // 7:30am – 9:20pm
   });
 });
 
