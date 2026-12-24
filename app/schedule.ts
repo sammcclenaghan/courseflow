@@ -1,11 +1,14 @@
-// A student's week for one term, as plain data: which sections they picked for
-// each course, where those meet, what clashes and how to fix it. No signals or
-// DOM here, so every rule is tested in plain Node (schedule.test.ts). Days are
-// Banner's, 0 = Sunday … 6 = Saturday; times are minutes after midnight.
+// A student's schedule for one term, as plain data: which sections they picked for each course, what there is to
+// choose, where those meet in a real week, and what clashes. No signals or DOM here, so every rule is tested in
+// plain Node (schedule.test.ts). Days are Banner's, 0 = Sunday … 6 = Saturday; times are minutes after midnight.
 import type { Section, TermSections } from "../catalog/terms.ts";
 import { dayNumber } from "./dates.ts";
 
-/** A course in a week: its picked sections' CRNs and its calendar colour. */
+/**
+ * A course on a term's schedule: its picked sections' CRNs and its calendar colour (the UI's palette, taken modulo
+ * its length). A course still being chosen is an Entry too, one that isn't on the schedule yet: start from
+ * `{ code, crns: [], color }` and choose() into it. Entries are never changed in place.
+ */
 export type Entry = { code: string; crns: string[]; color: number };
 
 /** One timed meeting of a picked section: a block on the week. */
@@ -33,49 +36,32 @@ export type Clash = {
  * A course's leading type, the type of its first section (almost always
  * Lecture). Its link group decides which other sections go with it.
  */
-export const lead = (sections: Section[]) => sections[0].type;
+export const lead = (sections: Section[]): string | undefined =>
+  sections[0]?.type;
 
 const goesWith = (section: Section, lecture: Section) =>
   !section.group || section.group === lecture.group;
 
-/** The lowest section of each type that goes with the lowest one overall. */
-export function lowestSections(sections: Section[]): Section[] {
-  const picks = new Map<string, Section>();
-  for (const section of sections)
-    if (goesWith(section, sections[0]) && !picks.has(section.type))
-      picks.set(section.type, section);
-  return [...picks.values()];
-}
-
-/** A week with a course added, on its lowest sections and the first free colour. */
-export function add(
-  entries: Entry[],
-  code: string,
-  sections: Section[],
-): Entry[] {
-  if (entries.some((entry) => entry.code === code) || !sections.length)
-    return entries;
-  const crns = lowestSections(sections).map((section) => section.crn);
-  return [...entries, { code, crns, color: freeColor(entries) }];
-}
-
-/** The lowest colour no course in the week has. */
-function freeColor(entries: Entry[]) {
+/** The lowest colour no course on the schedule has, or `keep` (a moved course's own) while it's free. */
+export function freeColor(entries: Entry[], keep?: number) {
   const taken = (color: number) => entries.some((e) => e.color === color);
+  if (keep !== undefined && !taken(keep)) return keep;
   let color = 0;
   while (taken(color)) color++;
   return color;
 }
 
+/**
+ * A schedule with this entry on it: in its own place if its course is there already (classes at the same time
+ * stack in this order), or else at the end.
+ */
+export const put = (entries: Entry[], entry: Entry) =>
+  entries.some((e) => e.code === entry.code)
+    ? entries.map((e) => (e.code === entry.code ? entry : e))
+    : [...entries, entry];
+
 export const remove = (entries: Entry[], code: string) =>
   entries.filter((entry) => entry.code !== code);
-
-/**
- * A week with the entry `from` (by identity) swapped for `to`, the rest as they are: how a preview goes on and comes
- * off one course without touching anything else changed meanwhile. A week without `from` stays as it is.
- */
-export const swap = (entries: Entry[], from: Entry, to: Entry) =>
-  entries.map((entry) => (entry === from ? to : entry));
 
 /** An entry's sections that are still offered, in section order. */
 export const picked = ({ code, crns }: Entry, sections: TermSections) =>
@@ -93,43 +79,80 @@ export function canChoose(
 }
 
 /**
- * A week after choosing a section: it replaces the pick of its type. A new
+ * The types to choose for a course, the leading one first: every type its sections have, or once a lecture is
+ * picked, only the types that go with it (one lecture can come with a lab where another has a tutorial).
+ */
+export function steps(sections: Section[], picks: Section[] = []): string[] {
+  const lecture = picks.find((pick) => pick.type === lead(sections));
+  return [
+    ...new Set(
+      sections
+        .filter((s) => !lecture || goesWith(s, lecture))
+        .map((s) => s.type),
+    ),
+  ];
+}
+
+/**
+ * The sections of one type that can be chosen with these picks, in section order: any lecture, and only the labs
+ * and tutorials in the picked lecture's link group (none until a lecture is picked).
+ */
+export const options = (sections: Section[], type: string, picks: Section[]) =>
+  sections.filter((s) => s.type === type && canChoose(s, picks, sections));
+
+/**
+ * An entry after choosing a section: it replaces the pick of its type. A new
  * lecture keeps the picks that still go with it and drops the rest, to be
  * picked again, so nothing is ever chosen for you. A choice that can't be
- * made leaves the week as it was.
+ * made leaves the entry as it was.
  */
-export function withChoice(
+export function choose(
+  entry: Entry,
+  choice: Section,
+  sections: Section[],
+): Entry {
+  const picks = sections.filter((s) => entry.crns.includes(s.crn));
+  if (!canChoose(choice, picks, sections)) return entry;
+  const kept = picks.filter(
+    (pick) =>
+      pick.type !== choice.type &&
+      (choice.type !== lead(sections) || goesWith(pick, choice)),
+  );
+  return { ...entry, crns: [...kept, choice].map((s) => s.crn) };
+}
+
+/** A schedule after choosing a section for one of its courses, as choose() does. */
+export const withChoice = (
   entries: Entry[],
   code: string,
   choice: Section,
   sections: TermSections,
-): Entry[] {
-  return entries.map((entry) => {
-    if (entry.code !== code) return entry;
-    const picks = picked(entry, sections);
-    if (!canChoose(choice, picks, sections[code])) return entry;
-    const kept = picks.filter(
-      (pick) =>
-        pick.type !== choice.type &&
-        (choice.type !== lead(sections[code]) || goesWith(pick, choice)),
-    );
-    return { ...entry, crns: [...kept, choice].map((s) => s.crn) };
-  });
-}
+): Entry[] =>
+  entries.map((entry) =>
+    entry.code === code ? choose(entry, choice, sections[code] ?? []) : entry,
+  );
 
 /**
- * The section to pick from a row of same-time sections: the one already
- * picked, or else the first that goes with the picks. Undefined when none
- * can be chosen (a lab of another lecture's group).
+ * An entry with every type that has only one section to choose filled in, since that's no choice: what's still
+ * missing afterwards (missingTypes) is what the student has to pick.
  */
-export const rowChoice = (row: Section[], picks: Section[], all: Section[]) =>
-  row.find((s) => picks.some((pick) => pick.crn === s.crn)) ??
-  row.find((s) => canChoose(s, picks, all));
+export function settle(entry: Entry, sections: Section[]): Entry {
+  for (;;) {
+    const picks = sections.filter((s) => entry.crns.includes(s.crn));
+    const only = missingTypes(picks, sections)
+      .map((type) => options(sections, type, picks))
+      .find((list) => list.length === 1);
+    if (!only) return entry;
+    entry = choose(entry, only[0], sections);
+  }
+}
 
 /** The types the lecture's group has that nothing is picked for yet. */
 export function missingTypes(picks: Section[], sections: Section[]): string[] {
-  const lecture = picks.find((pick) => pick.type === lead(sections));
-  if (!lecture) return [lead(sections)];
+  const leading = lead(sections);
+  if (leading === undefined) return []; // a course that's no longer offered has nothing to pick
+  const lecture = picks.find((pick) => pick.type === leading);
+  if (!lecture) return [leading];
   const needed = sections
     .filter((section) => goesWith(section, lecture))
     .map((section) => section.type);
@@ -169,20 +192,49 @@ export function blocks(entries: Entry[], sections: TermSections): Block[] {
 }
 
 /**
- * Whether a section shows on the Mon–Fri week: it has a timed weekday meeting
- * that repeats. TBA, online-only, weekend and one-day sections don't, so the
- * app lists them elsewhere.
+ * Whether a section ever shows on the Mon–Fri week: it has a timed weekday meeting. TBA, online-only and
+ * weekend-only sections don't, so the app has to list them apart from the week (when() says what they are).
  */
 export const onWeek = (section: Section) =>
-  section.meetings.some(
-    (m) =>
-      m.time &&
-      m.startDate !== m.endDate &&
-      m.days.some((d) => d >= 1 && d <= 5),
-  );
+  section.meetings.some((m) => m.time && m.days.some((d) => d >= 1 && d <= 5));
 
-/** Whether a block meets on just one date, like a single evening lab. */
-export const once = (block: Block) => block.startDate === block.endDate;
+/** One class on one day of a real week: what the week view draws. */
+export type Card = {
+  block: Block;
+  /** The week's column: 0 = Monday … 4 = Friday. */
+  day: number;
+  start: number;
+  end: number;
+};
+
+/**
+ * What really meets in the week that starts on `monday` ("YYYY-MM-DD"): each block on each of its weekdays whose
+ * date that week is within the meeting's own dates. So a class on a single date shows in its week only, a
+ * first-half class stops when it ends, and a term that starts on a Wednesday has no Monday classes in its first
+ * week. Weekend meetings aren't on the Mon–Fri week (see onWeek).
+ */
+export function week(all: Block[], monday: string): Card[] {
+  const first = dayNumber(monday);
+  return all.flatMap((block) => {
+    const from = dayNumber(block.startDate) - first;
+    const to = dayNumber(block.endDate) - first;
+    return block.days.flatMap((d) =>
+      d >= 1 && d <= 5 && d - 1 >= from && d - 1 <= to
+        ? [{ block, day: d - 1, start: block.start, end: block.end }]
+        : [],
+    );
+  });
+}
+
+/**
+ * The hours the week view needs for these blocks, as [first, last] minutes on the hour: 8am to 8pm, or longer when
+ * a class starts earlier or ends later (evening classes run to 10pm), so no class is ever cut off.
+ */
+export function hours(all: Block[]): [number, number] {
+  const first = Math.min(8 * 60, ...all.map((b) => b.start));
+  const last = Math.max(20 * 60, ...all.map((b) => b.end));
+  return [Math.floor(first / 60) * 60, Math.ceil(last / 60) * 60];
+}
 
 /** Whether both blocks' date ranges hold a real date that falls on `day`: the first such date is on or before the last shared one. */
 function shareDate(a: Block, b: Block, day: number) {
@@ -350,66 +402,6 @@ export function registration(entries: Entry[], sections: TermSections) {
       crn: section.crn,
     })),
   );
-}
-
-/** Whether a week is free of clashes involving `code`. */
-const clear = (entries: Entry[], sections: TermSections, code: string) =>
-  !touches(blocks(entries, sections), (block) => block.code === code);
-
-/**
- * A week with a course added on sections that fit it: the first lecture (in section order) whose link group can be
- * filled, type by type, with sections that clash with nothing, each type's first that fits. When nothing fits,
- * the lowest sections, as add() picks them. With a `choice`, that section stays and the rest are filled around it.
- */
-export function addCourse(
-  entries: Entry[],
-  code: string,
-  sections: TermSections,
-  choice?: Section,
-): Entry[] {
-  const list = sections[code] ?? [];
-  if (entries.some((entry) => entry.code === code) || !list.length)
-    return entries;
-  const color = freeColor(entries);
-  const leading = lead(list);
-  const lectures = list.filter(
-    (s) =>
-      s.type === leading &&
-      (!choice ||
-        (choice.type === leading ? s === choice : goesWith(choice, s))),
-  );
-  const fill = (lecture: Section, fit: boolean) => {
-    const picks = choice && choice !== lecture ? [lecture, choice] : [lecture];
-    const week = () => [
-      ...entries,
-      { code, crns: picks.map((p) => p.crn), color },
-    ];
-    const types = new Set(
-      list.filter((s) => goesWith(s, lecture)).map((s) => s.type),
-    );
-    for (const type of types) {
-      if (picks.some((p) => p.type === type)) continue;
-      const options = list.filter(
-        (s) => s.type === type && goesWith(s, lecture),
-      );
-      const pick = fit
-        ? options.find((s) => {
-            picks.push(s);
-            const ok = clear(week(), sections, code);
-            picks.pop();
-            return ok;
-          })
-        : options[0];
-      if (!pick) return undefined;
-      picks.push(pick);
-    }
-    return !fit || clear(week(), sections, code) ? week() : undefined;
-  };
-  for (const lecture of lectures) {
-    const next = fill(lecture, true);
-    if (next) return next;
-  }
-  return (lectures[0] && fill(lectures[0], false)) || entries;
 }
 
 /**
