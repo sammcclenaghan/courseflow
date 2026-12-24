@@ -61,17 +61,31 @@ export function useCourse(code: string): Course | null | undefined {
   return peekCourse(code);
 }
 
-/** A course's live seats by CRN, or undefined while they load and when they can't be had: draw nothing then. */
+/**
+ * A course's live seats by CRN, or undefined while they load and when they can't be had: draw nothing then. Asked again
+ * each minute the page is in view and whenever it comes back into view, so a tray left open never shows old numbers as
+ * current; seats.ts keeps an answer for that minute, so this is one request a minute at most.
+ */
 export function useSeats(term: string, code: string): CourseSeats | undefined {
   const [seats, setSeats] = useState<{ key: string; seats: CourseSeats }>();
   const key = `${term} ${code}`;
   useEffect(() => {
     let live = true;
-    loadSeats(term, code).then((found) => {
-      if (live && found !== "unknown") setSeats({ key, seats: found });
-    });
+    const ask = () => {
+      if (document.hidden) return;
+      loadSeats(term, code).then((found) => {
+        // Unknown now: the numbers from before are of no known age, so they go.
+        if (live)
+          setSeats(found === "unknown" ? undefined : { key, seats: found });
+      });
+    };
+    ask();
+    const again = setInterval(ask, 60_000);
+    document.addEventListener("visibilitychange", ask);
     return () => {
       live = false;
+      clearInterval(again);
+      document.removeEventListener("visibilitychange", ask);
     };
   }, [term, code, key]);
   return seats?.key === key ? seats.seats : undefined;
