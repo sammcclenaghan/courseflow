@@ -197,7 +197,7 @@ export function PhoneCalendar({
                 key={`${term}-${week}`}
                 className="anim-swap shrink-0 text-[1.125rem] leading-6 font-strong"
               >
-                Week {week + 1}
+                {span && `Week ${week + 1}`}
               </span>
               <span className="flex items-center gap-1 text-base whitespace-nowrap text-muted-foreground">
                 {termName(term)}
