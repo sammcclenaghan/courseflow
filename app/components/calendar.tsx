@@ -148,6 +148,7 @@ export function Calendar({
               side="bottom"
               align="end"
               sideOffset={8}
+              aria-label="Weeks"
               className="w-88 rounded-xl! border-transparent! p-1.5! shadow-ui-lg"
             >
               {span && (
@@ -178,6 +179,7 @@ export function Calendar({
             return (
               <div
                 key={d}
+                aria-current={now ? "date" : undefined}
                 className="sticky top-0 z-2 flex bg-background h-14 items-center gap-1 border-l-(length:--border-width) border-border pl-[12px] text-axis whitespace-nowrap"
               >
                 {/* As on the phone: small, and starting where the class names below it start (gap 4px + its padding). */}

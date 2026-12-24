@@ -364,6 +364,7 @@ export function PhoneCalendar({
               return (
                 <div
                   key={d}
+                  aria-current={now ? "date" : undefined}
                   className="flex h-11 items-center overflow-hidden pl-[7.5px]"
                 >
                   <span
