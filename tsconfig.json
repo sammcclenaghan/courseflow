@@ -12,7 +12,7 @@
     "verbatimModuleSyntax": true,
     "noEmit": true,
 
-    /* Preact; the UI primitives (Base UI, Phosphor) are written for React and run on preact/compat */
+    /* Preact; the UI primitives (Base UI) are written for React and run on preact/compat */
     "jsx": "react-jsx",
     "jsxImportSource": "preact",
     "paths": {

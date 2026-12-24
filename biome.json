@@ -4,7 +4,6 @@
   "files": {
     "includes": [
       "app/**",
-      "!app/mock-catalog.ts",
       "catalog/**",
       "worker/**",
       "index.html",

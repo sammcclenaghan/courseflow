@@ -38,7 +38,7 @@ layout (the calendar full screen, the course flow in a tray over it). How it loo
 
 ## Conventions
 
-- **React libraries on Preact.** Base UI and Phosphor are written for React; `vite.config.ts` aliases `react` and
+- **React libraries on Preact.** Base UI is written for React; `vite.config.ts` aliases `react` and
   `react-dom` to `preact/compat` (and `tsconfig.json` does the same for types). App code imports from `preact`,
   `preact/hooks` and, for what only compat has, `preact/compat`. Events are the DOM's: `onInput`, `onDblClick`.
 - **Styling.** Tailwind classes on the theme's tokens, merged with `cn()`. Never hard-code a colour, size or duration

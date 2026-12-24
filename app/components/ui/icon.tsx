@@ -1,7 +1,6 @@
 // Icons for this theme: Phosphor, bold. Use <Icon name="..."> everywhere so the whole app switches together.
-// Only the icons the app uses are here, as the bold path alone: @phosphor-icons/react's components each carry all six
-// weights (some 1.5 kB an icon). To use another, copy its bold `d` from that package's dist/defs/<Name>.es.js
-// (or phosphoricons.com), on the same 256 grid.
+// Only the icons the app uses are here, as the bold path alone. To use another, copy its bold `d` from
+// phosphoricons.com, on the same 256 grid.
 import type { SVGProps } from "preact/compat";
 import { cn } from "../../cn.ts";
 
