@@ -2,7 +2,7 @@
 // Wide, a sidebar beside the calendar; under 640px, the phone layout.
 import { effect } from "@preact/signals";
 import { useSyncExternalStore } from "preact/compat";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { displayCode } from "../catalog/codes.ts";
 import type { Section } from "../catalog/terms.ts";
 import { announce, type Moment } from "./announce.ts";
@@ -186,7 +186,9 @@ export function App() {
   const flowBox = useRef<HTMLElement>(null);
   const at = `${view.page} ${"code" in view ? view.code : ""} ${"type" in view ? view.type : ""}`;
   const first = useRef(true);
-  useEffect(() => {
+  // Before the paint (Preact runs a plain effect after it): a key pressed right behind the page change finds the focus
+  // already moved, not on <body>.
+  useLayoutEffect(() => {
     if (first.current) {
       first.current = false;
       return;
