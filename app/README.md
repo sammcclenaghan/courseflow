@@ -45,6 +45,11 @@ layout (the calendar full screen, the course flow in a tray over it). How it loo
   differently.
 - **The calendars take plain props** (`span`, `week`, `hours`, `events`, …, and `today` to pin the date), so they
   can be rendered and tested alone.
+- **Tests.** Logic is tested in plain Node (`*.test.ts`). The calendars are tested as rendered, with Preact Testing
+  Library in jsdom (`components/*.test.tsx`, each opening with `// @vitest-environment jsdom`), through what a
+  student or a screen reader meets: roles, names, and where a class is drawn against the hour labels
+  (`components/calendar-harness.ts`). jsdom lays nothing out, so sizes, stacking as seen, scrolling and motion are
+  checked in a browser. `vitest.config.ts` says how Base UI is kept on Preact there.
 - **Data.** Course codes are stored as UVic writes them (`CSC225`, `ED-D101`); show them with `displayCode()`. Terms
   are codes (`202609`); show them with `termName()`. Days are Banner's, 0 = Sunday; a calendar column is 0 = Monday.
   Times are minutes after midnight. Sections are `catalog/terms.ts`'s `Section`, never display strings.
