@@ -89,6 +89,27 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='100%25' height='100%25' rx='6' fill='none' stroke='%23a8a8a8' stroke-width='3.5' stroke-dasharray='1.5 7' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
+/* Its grey, and the grey a landing floods from. */
+:root {
+  --preview: #f0f0f0;
+}
+.dark {
+  --preview: oklch(0.3 0 0);
+  /* The generated dark primary is a mid grey under near-white words (2.6:1): turned over, as the light one is. */
+  --primary: oklch(0.93 0 0);
+  --primary-foreground: oklch(0.2 0 0);
+}
+@theme inline {
+  --color-preview: var(--preview);
+}
+/* What dims the page behind a phone tray: dark in the dark too (the foreground there is white). */
+@utility bg-scrim {
+  background-color: oklch(0.15 0 0 / 0.3);
+  &:is(.dark *) {
+    background-color: oklch(0 0 0 / 0.55);
+  }
+}
+
 /* One text size everywhere (15px), components included: hierarchy comes from weight and colour. */
 :root {
   --size-xs: var(--size-base);
@@ -207,6 +228,25 @@ body,
 }
 @utility anim-pop-in {
   animation: pop-in calc(var(--dur-overlay) * 2) var(--curve-overlay) both;
+}
+
+/* The undo pill goes as it came, just before its time (--life, from app.tsx) is up. */
+@keyframes pill-out {
+  to {
+    opacity: 0;
+    scale: 0.9;
+    filter: blur(2px);
+  }
+}
+@utility anim-pill-timed {
+  animation:
+    pop-in calc(var(--dur-overlay) * 2) var(--curve-overlay) both,
+    pill-out var(--dur-overlay) ease-in calc(var(--life) - var(--dur-overlay))
+    forwards;
+}
+/* What a tray is leaving (tray.tsx's ghost) only fades: nothing in it plays its entrance again. */
+[data-ghost] * {
+  animation: none; /* unlayered, so it outranks the utilities */
 }
 
 /* Phone: no grey flash on tap (press feedback comes from interactive's scale). */

@@ -6,8 +6,10 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { displayCode } from "../catalog/codes.ts";
 import type { Section } from "../catalog/terms.ts";
 import { announce, type Moment } from "./announce.ts";
+import { cn } from "./cn.ts";
 import { Calendar } from "./components/calendar.tsx";
-import { CourseList, useHint } from "./components/course-list.tsx";
+import { CourseList } from "./components/course-list.tsx";
+import { EmptyWeek } from "./components/empty-week.tsx";
 import { PhoneCalendar } from "./components/phone-calendar.tsx";
 import { Register } from "./components/register.tsx";
 import { Tray } from "./components/tray.tsx";
@@ -105,21 +107,31 @@ function Live() {
   );
 }
 
+/** How long an undo stays on offer. */
+const UNDO_MS = 5000;
+
 /** A word from the app at the bottom of the screen, with the one thing to do about it: Undo, Try again. */
 function Pill({
   text,
   action,
   onAction,
+  life,
 }: {
   text: string;
   action: string;
   onAction: () => void;
+  /** It goes by itself after this many ms, so it fades out as they end. */
+  life?: number;
 }) {
   return (
     <div
       key={text}
       role="status"
-      className="anim-pop-in fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-pill bg-primary py-1.5 pr-1.5 pl-4 text-primary-foreground shadow-ui-lg"
+      style={life ? { "--life": `${life}ms` } : undefined}
+      className={cn(
+        life ? "anim-pill-timed" : "anim-pop-in",
+        "fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-pill bg-primary py-1.5 pr-1.5 pl-4 text-primary-foreground shadow-ui-lg",
+      )}
     >
       <span className="truncate">{text}</span>
       <Button
@@ -161,18 +173,43 @@ export function App() {
   // Any move through the flow drops the preview. In the same update, not an effect: a row that appears under a resting
   // pointer previews at once, and an effect would run after that and wipe it.
   const setView = (v: View) => {
+    // What opened the flow (a class on the week, the CRNs button) gets the focus back when it closes.
+    const held = document.activeElement;
+    if (view.page === "list" && v.page !== "list" && held !== document.body)
+      opener.current = held;
     setHover(null);
     setViewOnly(v);
   };
+  // A page of the flow replaces the last, and the control that was pressed goes with it: the focus it held moves to
+  // the new page (so Tab starts there, and a screen reader is in it), or back to what opened the flow.
+  const opener = useRef<Element | "search" | null>(null);
+  const flowBox = useRef<HTMLElement>(null);
+  const at = `${view.page} ${"code" in view ? view.code : ""} ${"type" in view ? view.type : ""}`;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const held = document.activeElement;
+    const box = flowBox.current;
+    // Still on a control of the page that's showing (or, on the list, anywhere at all): it stays there.
+    const lost = !held || held === document.body || held === box;
+    if (view.page === "list" ? !lost : !lost && box?.contains(held)) return;
+    let back = view.page === "list" ? opener.current : null;
+    if (view.page === "list") opener.current = null;
+    if (back === "search") back = searchInput.current; // the list's field is a new one each time it's drawn
+    const to = back?.isConnected ? back : box;
+    (to as HTMLElement | null)?.focus({ preventScroll: true });
+  }, [at]);
   const [query, setQuery] = useState(""); // kept here so it survives a trip to a course and back
   const searchInput = useRef<HTMLInputElement>(null);
-  const hint = useHint();
   // The undo on offer (a course removed or moved), for a few seconds.
   const latest = notice.value;
   const [expired, setExpired] = useState<Undo | null>(null);
   useEffect(() => {
     if (!latest) return;
-    const t = setTimeout(() => setExpired(latest), 5000);
+    const t = setTimeout(() => setExpired(latest), UNDO_MS);
     return () => clearTimeout(t);
   }, [latest]);
   const undo = latest !== expired ? latest : null;
@@ -379,6 +416,9 @@ export function App() {
   };
   const adding = !!picking && !picking.editing;
   const open = (code: string) => {
+    // Opened from the keyboard (Enter in the search field): closing the course goes back to typing.
+    if (!phone && document.activeElement === searchInput.current)
+      opener.current = "search";
     searchInput.current?.blur();
     setSearching(false);
     leave({ page: "course", code });
@@ -399,7 +439,6 @@ export function App() {
     setQuery,
     phone,
     input: searchInput,
-    hint,
     searching,
     onSearch: () => setSearching(true),
     onClose: () => {
@@ -483,6 +522,9 @@ export function App() {
         remove={() => remove(view.code)}
       />
     );
+  // The first thing a new student sees: a week with nothing on it, which says how to start.
+  const empty =
+    listProps.status === "ready" && !added.length && view.page === "list";
   // One word from the app at a time: what went wrong first, then what can be taken back.
   const pill =
     failed.value && phone ? (
@@ -492,7 +534,12 @@ export function App() {
         onAction={retry}
       />
     ) : undo ? (
-      <Pill text={undo.text} action="Undo" onAction={undo.undo} />
+      <Pill
+        text={undo.text}
+        action="Undo"
+        onAction={undo.undo}
+        life={UNDO_MS}
+      />
     ) : !saved.value && !toldUnsaved ? (
       <Pill
         text="This browser won't keep your schedule"
@@ -532,11 +579,20 @@ export function App() {
         {/* Choosing a course happens in a tray over the calendar, as tall as it needs to be, so previews stay in sight. */}
         {view.page !== "list" && (
           <section
+            ref={flowBox}
+            tabIndex={-1}
             aria-label="Courses"
-            className="anim-tray fixed inset-x-[1rem] bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 isolate flex max-h-[62dvh] flex-col overflow-hidden rounded-tray bg-card text-card-foreground shadow-ui-lg"
+            className="outline-none anim-tray fixed inset-x-[1rem] bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 isolate flex max-h-[62dvh] flex-col overflow-hidden rounded-tray bg-card text-card-foreground shadow-ui-lg"
           >
             {flow}
           </section>
+        )}
+        {empty && !searching && (
+          <EmptyWeek
+            term={term}
+            phone
+            find={() => searchInput.current?.focus()}
+          />
         )}
         {view.page === "list" && pill}
       </div>
@@ -547,8 +603,11 @@ export function App() {
     <div className="flex h-full bg-background text-foreground">
       <Live />
       <aside
+        ref={flowBox}
+        tabIndex={-1}
+        aria-label="Courses"
         style={{ width: `${width}px` }}
-        className="relative flex shrink-0 flex-col border-r-(length:--border-width) border-border"
+        className="relative flex outline-none shrink-0 flex-col border-r-(length:--border-width) border-border"
       >
         {/* Drag the divider to resize; arrow keys nudge it, double-click resets. The width is remembered. */}
         {/* biome-ignore lint/a11y/useSemanticElements: a draggable divider; an <hr> can't hold the width label or take focus */}
@@ -582,15 +641,24 @@ export function App() {
         </div>
         {flow}
       </aside>
-      <Calendar
-        span={span}
-        week={week}
-        setWeek={setWeek}
-        hours={hours}
-        events={events}
-        edit={edit}
-        adding={adding}
-      />
+      <div className="relative flex min-w-0 flex-1">
+        <Calendar
+          span={span}
+          week={week}
+          setWeek={setWeek}
+          hours={hours}
+          events={events}
+          edit={edit}
+          adding={adding}
+        />
+        {empty && (
+          <EmptyWeek
+            term={term}
+            phone={false}
+            find={() => searchInput.current?.focus()}
+          />
+        )}
+      </div>
       {pill}
     </div>
   );

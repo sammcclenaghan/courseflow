@@ -33,7 +33,7 @@ function PhoneTray({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="anim-fade fixed inset-0 z-50 bg-foreground/30" />
+        <Dialog.Backdrop className="anim-fade fixed inset-0 z-50 bg-scrim" />
         <Dialog.Popup
           aria-label={label}
           // Base UI keeps focus in the tray with focus guards, which on preact/compat turn focus back a moment late:
@@ -210,7 +210,7 @@ export function PhoneCalendar({
                 type="button"
                 aria-label="CRNs to register"
                 onClick={openRegister}
-                className="anim-pop-in interactive focus-ring flex size-[2.5rem] shrink-0 items-center justify-center rounded-pill"
+                className="anim-pop-in interactive focus-ring -mr-1 flex size-[2.75rem] shrink-0 items-center justify-center rounded-pill"
               >
                 <Icon name="list" className="size-[1.5rem]" />
               </button>
@@ -219,7 +219,7 @@ export function PhoneCalendar({
               type="button"
               aria-label="Find a course"
               onClick={openSearch}
-              className="interactive focus-ring -mr-[0.5rem] flex size-[2.5rem] shrink-0 items-center justify-center rounded-pill"
+              className="interactive focus-ring -mr-[0.625rem] flex size-[2.75rem] shrink-0 items-center justify-center rounded-pill"
             >
               <Icon name="search" className="size-[1.5rem]" />
             </button>

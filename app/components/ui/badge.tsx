@@ -9,7 +9,7 @@ const variants = {
   success:
     "bg-success/12 text-[color-mix(in_oklch,var(--success),var(--foreground)_25%)]",
   warning:
-    "bg-warning/12 text-[color-mix(in_oklch,var(--warning),var(--foreground)_25%)]",
+    "bg-warning/12 text-[color-mix(in_oklch,var(--warning),var(--foreground)_55%)]",
   destructive:
     "bg-destructive/12 text-[color-mix(in_oklch,var(--destructive),var(--foreground)_25%)]",
   info: "bg-info/12 text-[color-mix(in_oklch,var(--info),var(--foreground)_25%)]",

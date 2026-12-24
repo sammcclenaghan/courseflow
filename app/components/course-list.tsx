@@ -20,18 +20,31 @@ import {
   SelectValue,
 } from "./ui/select.tsx";
 
-/** The empty search box cycles through real courses as hints, like A12. One clock, so the phone's bar and field agree. */
-export function useHint() {
+/**
+ * The empty search box cycles through real courses as hints, like A12. Its clock is its own, so a tick redraws these
+ * few words and not the app around them.
+ */
+function Hint() {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setTick((n) => n + 1), 3000);
     return () => clearInterval(t);
   }, []);
   const courses = offered.value;
-  if (tick === 0 || !courses.length) return "Find a course";
-  return tick % 2
-    ? courses[(tick * 11) % courses.length][1]
-    : displayCode(courses[(tick * 7) % courses.length][0]);
+  const hint =
+    tick === 0 || !courses.length
+      ? "Find a course"
+      : tick % 2
+        ? courses[(tick * 11) % courses.length][1]
+        : displayCode(courses[(tick * 7) % courses.length][0]);
+  return (
+    <span
+      key={hint}
+      className="anim-swap pointer-events-none absolute inset-y-0 right-10 left-10 flex items-center text-base text-muted-foreground"
+    >
+      <span className="truncate">{hint}</span>
+    </span>
+  );
 }
 
 /** Lochie's status pill: a filled check in a soft green pill, popping in when a course lands on the schedule. */
@@ -64,7 +77,6 @@ export function CourseList({
   setQuery,
   phone,
   input,
-  hint,
   searching,
   part,
   onSearch,
@@ -82,7 +94,6 @@ export function CourseList({
   retry: () => void;
   /** Opens the CRN list. */
   register: () => void;
-  hint: string;
   searching?: boolean;
   /** Phone: the field sits in the calendar's header, the list is the search page under it. */
   part?: "field" | "list";
@@ -193,14 +204,7 @@ export function CourseList({
           searching && "border-input! bg-background!", // phone: the search page's field stays lit while the keyboard is down
         )}
       />
-      {!query && (
-        <span
-          key={hint}
-          className="anim-swap pointer-events-none absolute inset-y-0 right-10 left-10 flex items-center text-base text-muted-foreground"
-        >
-          <span className="truncate">{hint}</span>
-        </span>
-      )}
+      {!query && <Hint />}
       {query && (
         <button
           type="button"

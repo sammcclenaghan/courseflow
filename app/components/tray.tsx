@@ -23,24 +23,44 @@ import { Button } from "./ui/button.tsx";
 import { Icon } from "./ui/icon.tsx";
 import { ScrollArea } from "./ui/scroll-area.tsx";
 
-/** A section's seats, when they're known: who's waiting comes first, since a waitlist means no seat is free to take. */
+/**
+ * A section's seats, when they're known: who's waiting comes first, since a waitlist means no seat is free to take.
+ * What gets in the way wears a pill (a waitlist, full, the last few seats); plenty of room is said quietly.
+ * They arrive after the list is drawn, so they fade in.
+ */
 function Seats({ seats }: { seats?: SectionSeats }) {
   if (!seats) return null;
   if (seats.waitlist > 0)
     return (
-      <Badge variant="secondary" className="bg-foreground/6">
+      <Badge variant="secondary" className="anim-swap bg-foreground/6">
         <Icon name="hourglass" />
         Waitlist {seats.waitlist}
       </Badge>
     );
-  if (seats.seats <= 0) return <Badge variant="secondary">Full</Badge>;
+  if (seats.seats <= 0)
+    return (
+      <Badge variant="secondary" className="anim-swap bg-foreground/6">
+        Full
+      </Badge>
+    );
+  if (seats.seats <= 10)
+    return (
+      <Badge variant="warning" className="anim-swap">
+        <Icon name="user" />
+        {seats.seats} left
+      </Badge>
+    );
   return (
-    <Badge variant={seats.seats <= 10 ? "warning" : "secondary"}>
-      <Icon name="user" />
+    <span className="anim-swap flex shrink-0 items-center gap-1 text-base whitespace-nowrap text-muted-foreground tabular-nums">
+      <Icon name="user" className="size-3" />
       {seats.seats} left
-    </Badge>
+    </span>
   );
 }
+
+/** A phone tray's list fades out at its foot while there's more below. */
+export const FADE =
+  "[&>[data-slot=scroll-area-viewport]]:[mask-image:linear-gradient(to_bottom,#000_calc(100%_-_min(1.5rem,var(--scroll-area-overflow-y-end,0px))),transparent)]";
 
 /** When a section meets, a line per time; a long line wraps at a dot, never inside the time. */
 export function When({
@@ -483,13 +503,7 @@ export function Tray({
         )}
       </div>
       {/* On the phone the list scrolls inside the tray (as a flex item it can shrink), fading out above Next while there's more. */}
-      <ScrollArea
-        className={cn(
-          "flex min-h-0 flex-1 flex-col",
-          phone &&
-            "[&>[data-slot=scroll-area-viewport]]:[mask-image:linear-gradient(to_bottom,#000_calc(100%_-_min(1.5rem,var(--scroll-area-overflow-y-end,0px))),transparent)]",
-        )}
-      >
+      <ScrollArea className={cn("flex min-h-0 flex-1 flex-col", phone && FADE)}>
         <div
           key={`${key}${shrunk ? "-shrunk" : ""}`}
           ref={content}

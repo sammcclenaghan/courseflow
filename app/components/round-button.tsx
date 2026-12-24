@@ -15,7 +15,11 @@ export function RoundButton({
       size="icon"
       aria-label={label}
       {...props}
-      className={cn("rounded-pill text-muted-foreground", className)}
+      className={cn(
+        // A finger gets 44px of it.
+        "relative rounded-pill text-muted-foreground pointer-coarse:after:absolute pointer-coarse:after:-inset-[5px]",
+        className,
+      )}
     >
       <Icon name={icon} />
     </Button>

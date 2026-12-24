@@ -15,9 +15,10 @@ import {
 } from "../schedule.ts";
 import type { Span } from "../weeks.ts";
 import { RoundButton } from "./round-button.tsx";
-import { When } from "./tray.tsx";
+import { FADE, When } from "./tray.tsx";
 import { Badge } from "./ui/badge.tsx";
 import { Button } from "./ui/button.tsx";
+import { Icon } from "./ui/icon.tsx";
 import { ScrollArea } from "./ui/scroll-area.tsx";
 
 export function Register({
@@ -65,6 +66,10 @@ export function Register({
   const crns = sections ? registration(entries, sections) : [];
   return (
     <>
+      {/* The button's own words change; this says so to a screen reader. */}
+      <span className="sr-only" role="status">
+        {copied && (copied.ok ? "Copied" : "Couldn't copy")}
+      </span>
       <div
         className={cn(
           "relative flex shrink-0 items-center gap-3",
@@ -88,7 +93,7 @@ export function Register({
         </h2>
         {phone && <RoundButton icon="x" label="Close" onClick={close} />}
       </div>
-      <ScrollArea className="flex min-h-0 flex-1 flex-col">
+      <ScrollArea className={cn("flex min-h-0 flex-1 flex-col", phone && FADE)}>
         <div
           className={cn(
             "flex flex-col gap-[0.75rem]",
@@ -107,10 +112,15 @@ export function Register({
                 onClick={() => copy(crns.map((r) => r.crn).join("\n"), "all")}
                 className={cn("rounded-pill", phone && "h-[3rem]")}
               >
-                {said(
-                  "all",
-                  `Copy ${crns.length} ${crns.length === 1 ? "CRN" : "CRNs"}`,
-                )}
+                <span
+                  key={copied?.id === "all" ? "said" : "copy"}
+                  className="anim-swap"
+                >
+                  {said(
+                    "all",
+                    `Copy ${crns.length} ${crns.length === 1 ? "CRN" : "CRNs"}`,
+                  )}
+                </span>
               </Button>
             </>
           ) : (
@@ -143,27 +153,47 @@ export function Register({
                     </span>
                   </button>
                   {mine.map((s) => (
-                    <div key={s.crn} className="flex items-start gap-3">
-                      <span className="flex min-w-0 flex-1 flex-col">
+                    <div key={s.crn} className="flex flex-col">
+                      {/* The CRN beside the section's name; its times get the card's whole width under them. */}
+                      <span className="-mb-0.5 flex items-center justify-between gap-3">
                         <span className="text-base leading-6 font-medium">
                           {s.type} {s.number}
                         </span>
-                        <When section={s} span={span} />
-                        {!onWeek(s) && s.meetings.some((m) => m.time) && (
-                          <span className="text-base leading-6 text-muted-foreground">
-                            Not on the Monday to Friday week
-                          </span>
-                        )}
+                        <Button
+                          variant="outline"
+                          size="md"
+                          aria-label={`Copy CRN ${s.crn}, ${displayCode(entry.code)} ${s.type} ${s.number}`}
+                          onClick={() => copy(s.crn, s.crn)}
+                          className={cn(
+                            "shrink-0 gap-1.5 rounded-pill bg-background pr-3 text-base font-strong tabular-nums",
+                            phone && "h-[2.75rem]",
+                          )}
+                        >
+                          {copied?.id === s.crn && !copied.ok
+                            ? "Couldn't copy"
+                            : s.crn}
+                          <Icon
+                            key={copied?.id === s.crn ? "done" : "copy"}
+                            name={
+                              copied?.id === s.crn && copied.ok
+                                ? "check"
+                                : "copy"
+                            }
+                            className={cn(
+                              "size-4",
+                              copied?.id === s.crn
+                                ? "anim-pop-in"
+                                : "text-muted-foreground",
+                            )}
+                          />
+                        </Button>
                       </span>
-                      <Button
-                        variant="outline"
-                        size="md"
-                        aria-label={`Copy CRN ${s.crn}, ${displayCode(entry.code)} ${s.type} ${s.number}`}
-                        onClick={() => copy(s.crn, s.crn)}
-                        className="shrink-0 rounded-pill bg-background text-base font-strong tabular-nums"
-                      >
-                        {said(s.crn, s.crn)}
-                      </Button>
+                      <When section={s} span={span} />
+                      {!onWeek(s) && s.meetings.some((m) => m.time) && (
+                        <span className="text-base leading-6 text-muted-foreground">
+                          Not on the Monday to Friday week
+                        </span>
+                      )}
                     </div>
                   ))}
                   {!all.length && (
@@ -180,7 +210,10 @@ export function Register({
                         variant="ghost"
                         size="md"
                         onClick={() => choose(entry.code, type)}
-                        className="ml-auto rounded-pill"
+                        className={cn(
+                          "ml-auto rounded-pill",
+                          phone && "h-[2.75rem]",
+                        )}
                       >
                         Choose
                       </Button>

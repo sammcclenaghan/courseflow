@@ -7,6 +7,7 @@ import {
   CaretUp,
   CaretUpDown,
   Check,
+  Copy,
   Hourglass,
   ListChecks,
   MagnifyingGlass,
@@ -19,6 +20,7 @@ import { cn } from "../../cn.ts";
 
 const icons = {
   check: Check,
+  copy: Copy,
   "chevron-down": CaretDown,
   "chevron-up": CaretUp,
   "chevron-left": CaretLeft,

@@ -81,7 +81,7 @@ export function Landing({
           />
         );
       })}
-      <div className="land-swell absolute inset-0 rounded-[6px] bg-[#f0f0f0]">
+      <div className="land-swell absolute inset-0 rounded-[6px] bg-preview">
         <div
           className={cn("land-flood absolute inset-0 rounded-[6px]", e.tone)}
         />
