@@ -1,28 +1,11 @@
 import { expect, test } from "vitest";
-import { days, lanes, overlaps, stack, when } from "./layout.ts";
+import { lanes, stack } from "./layout.ts";
 
-const m = (day: number, start: number, end: number) => ({ day, start, end });
 const r = (start: number, end: number) => ({ start, end });
 const laid = (...items: ReturnType<typeof r>[]) =>
   lanes(items).map((x) => [x.lane, x.of]);
 const cards = (...items: ReturnType<typeof r>[]) =>
   stack(items, 0.5).map((x) => [x.left, x.text, x.right, x.small]);
-
-test("days and when read as sidebar lines", () => {
-  expect(days([0])).toBe("Mon");
-  expect(days([0, 3])).toBe("Mon & Thu");
-  expect(days([1, 2, 4])).toBe("Tue, Wed & Fri");
-  expect(when("Tue Wed Fri 9:30 – 10:20am")).toEqual([
-    "Tue, Wed & Fri · 9:30 – 10:20 AM",
-  ]);
-  expect(when("Time to be announced")).toEqual(["Time to be announced"]);
-});
-
-test("overlaps: same day, sharing a minute", () => {
-  expect(overlaps([m(0, 600, 680)], [m(0, 680, 730)])).toBe(false); // back to back is fine
-  expect(overlaps([m(0, 600, 680)], [m(0, 670, 730)])).toBe(true);
-  expect(overlaps([m(0, 600, 680)], [m(1, 600, 680)])).toBe(false);
-});
 
 test("lanes: meetings that overlap each get their own", () => {
   expect(laid(r(600, 680), r(680, 730))).toEqual([

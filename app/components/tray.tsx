@@ -1,18 +1,79 @@
 // The flow in the sidebar (on a phone, in a tray over the week): the course page, then one page per section choice.
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { displayCode } from "../../catalog/codes.ts";
+import type { Section } from "../../catalog/terms.ts";
 import { cn } from "../cn.ts";
-import { course, many, options, type Section, steps } from "../courses.ts";
-import { seats, when } from "../layout.ts";
+import { title as titleOf, useCourse, useSeats } from "../courses.ts";
+import { noTime, termName, when } from "../format.ts";
 import type { Open, View } from "../plan.ts";
+import {
+  choices,
+  nextStep,
+  options,
+  settle,
+  steps,
+  choose as withSection,
+} from "../schedule.ts";
+import type { SectionSeats } from "../seats.ts";
+import type { Span } from "../weeks.ts";
 import { RoundButton } from "./round-button.tsx";
 import { Badge } from "./ui/badge.tsx";
 import { Button } from "./ui/button.tsx";
 import { Icon } from "./ui/icon.tsx";
 import { ScrollArea } from "./ui/scroll-area.tsx";
 
+/** A section's seats, when they're known: who's waiting comes first, since a waitlist means no seat is free to take. */
+function Seats({ seats }: { seats?: SectionSeats }) {
+  if (!seats) return null;
+  if (seats.waitlist > 0)
+    return (
+      <Badge variant="secondary" className="bg-foreground/6">
+        <Icon name="hourglass" />
+        Waitlist {seats.waitlist}
+      </Badge>
+    );
+  if (seats.seats <= 0) return <Badge variant="secondary">Full</Badge>;
+  return (
+    <Badge variant={seats.seats <= 10 ? "warning" : "secondary"}>
+      <Icon name="user" />
+      {seats.seats} left
+    </Badge>
+  );
+}
+
+/** When a section meets, a line per time; a long line wraps at a dot, never inside the time. */
+export function When({
+  section,
+  span,
+}: {
+  section: Section;
+  span: Span | null;
+}) {
+  const lines = when(section, span);
+  if (!lines.length)
+    return <span className="text-base leading-6">{noTime(section)}</span>;
+  return (
+    <>
+      {lines.map((line) => (
+        <span
+          key={line.days + line.time + line.dates}
+          className="text-base leading-6"
+        >
+          {line.days} · <span className="whitespace-nowrap">{line.time}</span>
+          {line.dates && (
+            <span className="text-muted-foreground"> · {line.dates}</span>
+          )}
+        </span>
+      ))}
+    </>
+  );
+}
+
 export function Tray({
   view,
+  sections,
+  span,
   phone,
   selected,
   added,
@@ -27,6 +88,10 @@ export function Tray({
   move,
 }: {
   view: Open;
+  /** The course's sections this term; none if it isn't offered. */
+  sections: Section[];
+  /** The term's dates, so a section that meets for part of it says when. */
+  span: Span | null;
   phone: boolean;
   /** The section previewed on the calendar: under the pointer, or on a phone the one tapped. */
   selected: Section | null;
@@ -43,28 +108,37 @@ export function Tray({
   moveTo: string[];
   move: (to: string) => void;
 }) {
-  const c = course(view.code);
-  const real = steps(view.code).filter((_, i) => many(view.code, i)); // the steps with a real choice, for the progress dashes
-  const at =
-    view.page === "pick" ? real.indexOf(steps(view.code)[view.step]) : -1;
+  const code = displayCode(view.code);
+  const name = titleOf(view.code);
+  const details = useCourse(view.code);
+  const seats = useSeats(term, view.code);
+  // What's picked so far; on the course page, what's picked without choosing (a course's only lecture).
+  const entry =
+    view.page === "pick"
+      ? view.entry
+      : settle({ code: view.code, crns: [], color: 0 }, sections);
+  const picks = sections.filter((s) => entry.crns.includes(s.crn));
+  const real = choices(sections, picks); // the steps with a real choice, for the progress dashes
+  const at = view.page === "pick" ? real.indexOf(view.type) : -1;
   const key =
     view.page === "pick"
-      ? `pick-${view.code}-${view.step}`
+      ? `pick-${view.code}-${view.type}`
       : `${view.page}-${view.code}`;
-  const [shaking, setShaking] = useState<string | null>(null); // a waitlisted section just tapped (phone)
   const [peek, setPeek] = useState<Open | null>(null); // phone: a section was just tapped (in this very view: any navigation clears it), so the tray shrinks to show the week behind it
   // (Only while the tapped section belongs to this step: moving on to the next step opens its full list.)
   const shrunk =
     phone &&
     view.page === "pick" &&
     peek === view &&
-    selected?.[0] === steps(view.code)[view.step];
+    selected?.type === view.type;
   // Family's tray morph (phone): when the content changes (course → sections, one step to the next, shrinking to the
   // pick and back) the tray springs from the height it had to the one it has now, and the content it's leaving fades
   // out over the new, which swaps in. The tray is as tall as its content, so its height can't simply transition.
   const top = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
-  const order = view.page === "course" ? -1 : view.step; // forward (higher) or back: which way the content scales
+  // Forward (higher) or back: which way the content scales.
+  const order =
+    view.page === "course" ? -1 : steps(sections, picks).indexOf(view.type);
   const was = useRef<{
     height: number;
     html: string;
@@ -124,7 +198,7 @@ export function Tray({
       },
     ).onfinish = () => ghost.remove();
     was.current = { ...old, height: to };
-  }, [shrunk, key]);
+  }, [shrunk, key, !details]); // (the description arriving makes the tray taller, too)
   // After every render: what the tray holds now, for the next morph to leave from.
   useLayoutEffect(() => {
     const el = top.current?.closest("section");
@@ -162,7 +236,7 @@ export function Tray({
   let body: ComponentChildren;
   let footer: ComponentChildren;
   if (view.page === "course") {
-    title = `${c.code}: ${c.title}`;
+    title = `${code}: ${name}`;
     body = (
       <div
         className={cn(
@@ -172,13 +246,13 @@ export function Tray({
       >
         <div className="flex flex-col gap-1">
           <span className="text-base font-strong text-muted-foreground">
-            {c.code}
+            {code}
           </span>
-          <span className="text-title font-strong text-balance">{c.title}</span>
+          <span className="text-title font-strong text-balance">{name}</span>
         </div>
         <div className="flex flex-wrap gap-2">
           {/* With nothing to choose (one section per step) the course is simply added; once added, there's nothing to change. */}
-          {(real.length > 0 || !added) && (
+          {sections.length > 0 && (real.length > 0 || !added) && (
             <Button
               size="lg"
               onClick={choose}
@@ -213,11 +287,16 @@ export function Tray({
                 phone && "h-[2.5rem]",
               )}
             >
-              Move to {t}
+              Move to {termName(t)}
             </Button>
           ))}
         </div>
-        {c.description.map((p) => (
+        {!sections.length && (
+          <p className="text-base text-muted-foreground">
+            Not offered in {termName(term)}.
+          </p>
+        )}
+        {details?.description.map((p) => (
           <p key={p} className="text-base">
             {p}
           </p>
@@ -226,89 +305,61 @@ export function Tray({
     );
     footer = null;
   } else {
-    const type = steps(view.code)[view.step];
+    const type = view.type;
     title = `Choose a ${type.toLowerCase()}`;
+    const current = picks.find((s) => s.type === type);
     // On phone there's no hover: tapping a section previews it on the calendar, and the button below commits it.
-    const chosen = selected ?? view.picks[type];
-    const last = !steps(view.code).some(
-      (_, i) => i > view.step && many(view.code, i),
-    );
+    const chosen = selected ?? current;
+    // Whether choosing it finishes the course (some lectures come with a lab to choose, some don't).
+    const last =
+      !chosen ||
+      !nextStep(
+        settle(withSection(view.entry, chosen, sections), sections),
+        sections,
+        type,
+        view.editing,
+      );
     body = (
       <div
         className="flex flex-col gap-[0.75rem] pb-5"
         onPointerLeave={() => !phone && setHover(null)}
       >
         {/* Phone, a section just tapped: the tray keeps only that row, so the week shows behind it. Tapping the row brings the list back. */}
-        {options(view.code, type)
-          .filter((s) => !shrunk || s[1] === chosen?.[1])
+        {options(sections, type, picks)
+          .filter((s) => !shrunk || s.crn === chosen?.crn)
           .map((s) => {
-            const seat = seats(s[2]);
-            const picked = (phone ? chosen : view.picks[type])?.[1] === s[1];
-            const tag = seat.waitlist ? (
-              <Badge variant="secondary" className="bg-foreground/6">
-                <Icon name="hourglass" />
-                Waitlist {seat.waitlist}
-              </Badge>
-            ) : seat.left ? (
-              <Badge variant="warning">
-                <Icon name="user" />
-                {seat.left} left
-              </Badge>
-            ) : null;
+            const picked = (phone ? chosen : current)?.crn === s.crn;
             return (
               <button
                 type="button"
-                key={s[1]}
-                disabled={!phone && !!seat.waitlist}
-                aria-disabled={!!seat.waitlist || undefined}
-                // A waitlisted section can't be chosen; on phone, tapping it shakes the row rather than doing nothing.
+                key={s.crn}
                 onClick={() => {
                   if (shrunk) setPeek(null);
-                  else if (seat.waitlist) setShaking(s[1]);
                   else if (phone) {
                     setHover(s);
                     setPeek(view);
                   } else pick(s);
                 }}
-                onAnimationEnd={() => setShaking(null)}
                 onPointerEnter={(e) =>
-                  !phone &&
-                  e.pointerType === "mouse" &&
-                  !seat.waitlist &&
-                  setHover(s)
+                  !phone && e.pointerType === "mouse" && setHover(s)
                 }
                 onFocus={() => !phone && setHover(s)}
                 className={cn(
-                  "interactive focus-ring flex items-center gap-3 rounded-[1rem] bg-muted px-[1rem] py-[0.875rem] text-left enabled:hover:bg-secondary-hover disabled:cursor-not-allowed disabled:opacity-(--disabled-opacity) aria-disabled:opacity-(--disabled-opacity)",
+                  "interactive focus-ring flex items-center gap-3 rounded-[1rem] bg-muted px-[1rem] py-[0.875rem] text-left hover:bg-secondary-hover",
                   // Chosen: the card keeps its fill and gets a black ring just outside it, with a gap (Family's selected chip).
                   picked &&
                     !shrunk &&
                     "shadow-[0_0_0_2.5px_var(--color-background),0_0_0_4.5px_var(--color-foreground)]",
-                  shaking === s[1] && "anim-shake",
                 )}
               >
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="flex h-6 items-center justify-between gap-2">
                     <span className="text-base leading-6 font-strong">
-                      {s[1]}
+                      {s.number}
                     </span>
-                    {tag}
+                    <Seats seats={seats?.sections[s.crn]} />
                   </span>
-                  {/* A long row wraps at the dot, never inside the time. */}
-                  {when(s[3]).map((w) => {
-                    const [d, t] = w.split(" · ");
-                    return (
-                      <span key={w} className="text-base leading-6">
-                        {t ? (
-                          <>
-                            {d} · <span className="whitespace-nowrap">{t}</span>
-                          </>
-                        ) : (
-                          w
-                        )}
-                      </span>
-                    );
-                  })}
+                  <When section={s} span={span} />
                 </span>
                 {shrunk ? (
                   <span className="flex size-[1.375rem] shrink-0 items-center justify-center">
@@ -336,16 +387,14 @@ export function Tray({
     footer = phone && (
       <Button
         size="lg"
-        disabled={
-          !chosen || (view.editing && chosen[1] === view.picks[type]?.[1])
-        }
+        disabled={!chosen || (view.editing && chosen.crn === current?.crn)}
         onClick={() => chosen && pick(chosen)}
         className="h-[3rem] flex-1 rounded-pill [--disabled-opacity:0.3]"
       >
         {view.editing || (last && added)
           ? "Save"
           : last && view.from
-            ? `Move to ${term}`
+            ? `Move to ${termName(term)}`
             : last
               ? "Add to schedule"
               : "Next"}
@@ -389,7 +438,7 @@ export function Tray({
           {view.page === "pick" ? (
             <>
               <span className="truncate">
-                {view.editing ? c.code : view.from ? term : "Choose a"}
+                {view.editing ? code : view.from ? termName(term) : "Choose a"}
               </span>
               <span
                 key={key}
@@ -398,7 +447,7 @@ export function Tray({
                   "inline-block shrink-0",
                 )}
               >
-                {steps(view.code)[view.step].toLowerCase()}
+                {view.type.toLowerCase()}
               </span>
             </>
           ) : (

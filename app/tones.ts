@@ -12,11 +12,3 @@ export const TONES = [
 /** A section being previewed: grey with soft dashes, so it reads as "not yet yours" whatever the course's colour. */
 export const PREVIEW =
   "shadow-[0_0_0_var(--over,0px)_var(--color-background)] bg-[#f0f0f0] bg-dashed text-foreground/65";
-/** The first colour no course on this list has, so a term never repeats one while another is free. */
-export const freeTone = (list: { tone: number }[]) => {
-  const used = list.map((a) => a.tone % TONES.length);
-  return (
-    [...TONES.keys()].find((i) => !used.includes(i)) ??
-    list.length % TONES.length
-  );
-};

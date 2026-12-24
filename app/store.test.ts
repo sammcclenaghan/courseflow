@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  draft,
   drop,
   entries,
   notice,
@@ -98,9 +97,9 @@ describe("place and drop", () => {
   it("adds a course in the first free colour, and changes one in place", () => {
     term.value = "202609";
     picks.value = { "202609": [math] };
-    place({ ...draft("CSC225"), crns: ["10780"] });
+    place({ code: "CSC225", crns: ["10780"], color: 0 });
     expect(entries.value).toEqual([math, csc]);
-    place({ ...draft("MATH122"), crns: ["20002"] });
+    place({ code: "MATH122", crns: ["20002"], color: 5 });
     expect(entries.value).toEqual([{ ...math, crns: ["20002"] }, csc]);
     expect(notice.value).toBeNull(); // nothing lost, nothing to undo
   });

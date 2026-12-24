@@ -1,24 +1,78 @@
-// The one door to the catalogue. Everything the UI knows about a course comes through here.
-// ponytail: a mock baked into the bundle (mock-catalog.ts), read synchronously. The real catalogue is fetched per term
-// (data.ts): swap these bodies for it, and nothing else imports the mock.
-import { type CatalogCourse, COURSES, type Section } from "./mock-catalog.ts";
+// The one door to the catalogue for the UI: which courses a term offers, finding them, and a course's details and
+// seats as they arrive. The data itself is fetched by data.ts and seats.ts and kept in store.ts.
+import { computed, signal } from "@preact/signals";
+import { useEffect, useState } from "preact/hooks";
+import type { Course } from "../catalog/courses.ts";
+import { loadCourse, loadSearch, peekCourse } from "./data.ts";
+import { type Engine, engine, search } from "./search.ts";
+import { type CourseSeats, loadSeats } from "./seats.ts";
+import { index, termSections } from "./store.ts";
 
-export type { CatalogCourse, Section };
+const titles = computed(() => new Map(index.value));
+/** A course's title, or "" until the index has loaded (or for a course the catalogue has dropped). */
+export const title = (code: string) => titles.value.get(code) ?? "";
 
-export const course = (code: string): CatalogCourse => COURSES[code];
+/** The current term's courses as [code, title], in code order. */
+export const offered = computed(() => {
+  const sections = termSections.value;
+  return sections ? index.value.filter(([code]) => sections[code]) : [];
+});
 
-/** The courses offered in a term as [key, course], in key order (`CSC225`, then `CSC226`…). */
-export const offered = (term: string) =>
-  Object.entries(COURSES)
-    .filter(([, c]) => c.offered.includes(term))
-    .sort(([a], [b]) => a.localeCompare(b));
+// Subject names and description words are 290KB, so they load when the search field is first used.
+const words = signal<Parameters<typeof engine>[1]>(undefined);
+let asked = false;
+export function warmSearch() {
+  if (asked) return;
+  asked = true;
+  loadSearch().then(
+    (extra) => {
+      words.value = extra;
+    },
+    () => {
+      asked = false; // titles and codes still search; try again on the next focus
+    },
+  );
+}
+const searcher = computed<Engine>(() => engine(index.value, words.value));
 
-/** A course's section types in catalogue order: Lecture, then Lab, Tutorial… */
-export const steps = (code: string) => [
-  ...new Set(COURSES[code].sections.map((s) => s[0])),
-];
-export const options = (code: string, type: string) =>
-  COURSES[code].sections.filter((s) => s[0] === type);
-/** Whether step i of a course is a real choice: more than one section to pick from. */
-export const many = (code: string, i: number) =>
-  options(code, steps(code)[i]).length > 1;
+/** The current term's courses for what's typed, best first; all of them for nothing typed. */
+export function find(query: string): [code: string, title: string][] {
+  if (!query.trim()) return offered.value;
+  const sections = termSections.value ?? {};
+  return search(searcher.value, query, () => true).flatMap((code) =>
+    sections[code] ? [[code, title(code)] as [string, string]] : [],
+  );
+}
+
+/** A course's description and the rest: undefined while it loads, null if the catalogue doesn't have it. */
+export function useCourse(code: string): Course | null | undefined {
+  const [, arrived] = useState(0);
+  useEffect(() => {
+    let live = true;
+    if (peekCourse(code) === undefined)
+      loadCourse(code).then(
+        () => live && arrived((n) => n + 1),
+        () => {}, // the page still works without its description
+      );
+    return () => {
+      live = false;
+    };
+  }, [code]);
+  return peekCourse(code);
+}
+
+/** A course's live seats by CRN, or undefined while they load and when they can't be had: draw nothing then. */
+export function useSeats(term: string, code: string): CourseSeats | undefined {
+  const [seats, setSeats] = useState<{ key: string; seats: CourseSeats }>();
+  const key = `${term} ${code}`;
+  useEffect(() => {
+    let live = true;
+    loadSeats(term, code).then((found) => {
+      if (live && found !== "unknown") setSeats({ key, seats: found });
+    });
+    return () => {
+      live = false;
+    };
+  }, [term, code, key]);
+  return seats?.key === key ? seats.seats : undefined;
+}

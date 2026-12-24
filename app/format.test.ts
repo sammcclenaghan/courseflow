@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  aType,
   clock,
   column,
   days,
@@ -40,6 +41,10 @@ describe("format", () => {
     expect(days([1, 4])).toBe("Mon & Thu");
     expect(days([2, 3, 5])).toBe("Tue, Wed & Fri");
     expect(days([6])).toBe("Sat");
+    expect([aType("Lab"), aType("Individually Supervised Study")]).toEqual([
+      "a lab",
+      "an individually supervised study",
+    ]);
   });
 });
 

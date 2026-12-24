@@ -1,6 +1,9 @@
 import "./index.css";
 import { render } from "preact";
 import { App, PHONE } from "./app.tsx";
+import { start } from "./store.ts";
+
+start();
 
 // iOS Safari only shows :active press states once the page listens for touches.
 document.addEventListener("touchstart", () => {}, { passive: true });

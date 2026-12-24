@@ -1,7 +1,8 @@
 // What a class looks like on the calendar, wide or phone: its text, and the splash when it lands.
 import type { CSSProperties } from "preact";
-import { type Block, clock } from "../blocks.ts";
 import { cn } from "../cn.ts";
+import type { WeekEvent } from "../events.ts";
+import { clock } from "../format.ts";
 
 /** A class's code, section and time (event-text in index.css fits them to `width`). The hour labels say AM or PM. */
 export const EventText = ({
@@ -10,7 +11,7 @@ export const EventText = ({
   width,
   className,
 }: {
-  e: Block;
+  e: WeekEvent;
   small: boolean;
   width: string;
   className?: string;
@@ -48,7 +49,7 @@ export function Landing({
   style,
   small,
 }: {
-  e: Block;
+  e: WeekEvent;
   style: CSSProperties;
   small?: boolean;
 }) {

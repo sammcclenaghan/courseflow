@@ -24,6 +24,10 @@ export const join = (list: string[], word = "and") =>
     ? (list[0] ?? "")
     : `${list.slice(0, -1).join(", ")} ${word} ${list.at(-1)}`;
 
+/** "a lab", "an individually supervised study". */
+export const aType = (type: string) =>
+  `${/^[aeiou]/i.test(type) ? "an" : "a"} ${type.toLowerCase()}`;
+
 /** Banner days as students read them: [1] → "Mon", [1, 4] → "Mon & Thu", [2, 3, 5] → "Tue, Wed & Fri". */
 export const days = (list: number[]) =>
   join(

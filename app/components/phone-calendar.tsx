@@ -2,19 +2,18 @@
 import { Dialog } from "@base-ui/react/dialog";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { cn } from "../cn.ts";
+import { addDays, formatDate, today as todayIs } from "../dates.ts";
 import {
-  type Block,
-  DAY,
-  HOURS,
+  hourRows,
   type Place,
   place,
-  span,
+  span as tight,
   WEEKDAYS,
-} from "../blocks.ts";
-import { cn } from "../cn.ts";
-import { steps } from "../courses.ts";
-import { addDays, mondayOf, month, TERMS } from "../terms.ts";
-import { DAYS } from "../time.ts";
+  type WeekEvent,
+} from "../events.ts";
+import { DAYS, termName } from "../format.ts";
+import { mondayOf, type Span } from "../weeks.ts";
 import { EventText, Landing } from "./event.tsx";
 import { RoundButton } from "./round-button.tsx";
 import { Icon } from "./ui/icon.tsx";
@@ -64,8 +63,6 @@ function PhoneTray({
 
 const rem = () =>
   parseFloat(getComputedStyle(document.documentElement).fontSize);
-/** The phone's hours: 7 AM on top, so mornings don't start against the edge, and on to 10 PM for evening classes. */
-const ROWS = [DAY[0] / 60 - 1, ...HOURS, DAY[1] / 60, DAY[1] / 60 + 1];
 /** A sliver between back-to-back classes. */
 const inset = (s: Place) => ({
   ...s,
@@ -77,30 +74,27 @@ const inset = (s: Place) => ({
  * The phone calendar: the whole week, 8 AM – 8 PM, full screen, scrolling; the course tray comes up over it. Swipe sideways
  * for another week (the classes stay put, they're the same every week; the dates move). Tap a class to open its course.
  */
-export function PhoneCalendar({
-  term,
-  setTerm,
-  week,
-  setWeek,
-  events,
-  edit,
-  adding,
-  openSearch,
-  searching,
-  trayOpen,
-  search,
-  list,
-}: {
+export type PhoneCalendarProps = {
+  /** The term on show and every term there is, as codes ("202609"), oldest first. */
   term: string;
+  terms: string[];
   setTerm: (t: string) => void;
+  /** The term's teaching weeks (weeks.ts), or null while they load: the grid stands empty, without dates. */
+  span: Span | null;
+  /** The week on show, counted from 0. */
   week: number;
   setWeek: (w: number) => void;
-  events: Block[];
+  /** The classes' first and last minute, on the hour (the phone adds an hour above, and runs to 10 PM at least). */
+  hours: [number, number];
+  /** The classes that meet in this week. */
+  events: WeekEvent[];
   /** A class was tapped: change that section. */
   edit: (course: string, type: string) => void;
   /** A course is being added, so the classes already there aren't buttons for now. */
   adding: boolean;
   openSearch: () => void;
+  /** Opens the CRN list; left out while the schedule is empty, and the button with it. */
+  openRegister?: () => void;
   /** The header's search field has become the page. */
   searching: boolean;
   /** The course tray is up: leave room to scroll the evening past it. */
@@ -108,7 +102,29 @@ export function PhoneCalendar({
   /** The search field, for the header, and the course list, for the search page under it. */
   search: ComponentChildren;
   list: ComponentChildren;
-}) {
+  /** Today, "YYYY-MM-DD": its column's name is marked. The real one by default. */
+  today?: string;
+};
+
+export function PhoneCalendar({
+  term,
+  terms,
+  setTerm,
+  span,
+  week,
+  setWeek,
+  hours,
+  events,
+  edit,
+  adding,
+  openSearch,
+  openRegister,
+  searching,
+  trayOpen,
+  search,
+  list,
+  today = todayIs(),
+}: PhoneCalendarProps) {
   const [weeksOpen, setWeeksOpen] = useState(false);
   const [dx, setDx] = useState(0);
   const swipe = useRef<{ x: number; y: number; t: number; on: boolean } | null>(
@@ -116,10 +132,13 @@ export function PhoneCalendar({
   );
   const swiped = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
-  const monday = mondayOf(term, week);
-  const today = new Date().toDateString();
-  const last = TERMS[term][1] - 1;
-  const placed = place(events, 1, 0.5);
+  const monday = span && mondayOf(span, week);
+  const last = (span?.weeks ?? 1) - 1;
+  // 7 AM on top, so mornings don't start against the edge, and on to 10 PM for evening classes.
+  const day: [number, number] = [hours[0] - 60, Math.max(hours[1], 22 * 60)];
+  const rows = hourRows(day);
+  const placed = place(events, 1, 0.5, day);
+  const first = day[0];
   const previews = events.filter((e) => e.preview || e.pop !== undefined); // being chosen, or just added (so the pop is seen)
   const previewed = previews.map((e) => e.key + (e.preview ? "p" : "c")).join();
 
@@ -142,23 +161,21 @@ export function PhoneCalendar({
               (+(tray.dataset.rest ?? 0) || tray.offsetHeight)
           : box.bottom,
       ) - box.top;
-    const px = (m: number) => ((m - DAY[0]) / 60 + 1) * 5 * rem();
+    const px = (m: number) => ((m - first) / 60) * 5 * rem();
     // Too tall to show at once: the step just chosen (the last type there is) is the one to see.
     if (
       px(Math.max(...these.map((e) => e.end))) -
         px(Math.min(...these.map((e) => e.start))) >
       room - 2 * rem()
     ) {
-      const t = steps(these[0].course)
-        .filter((s) => these.some((e) => e.type === s))
-        .at(-1);
+      const t = these.at(-1)?.type; // previews come in the order they're chosen
       these = these.filter((e) => e.type === t);
     }
     const start = Math.min(...these.map((e) => e.start));
     const end = Math.max(...these.map((e) => e.end));
     if (px(start) < el.scrollTop || px(end) > el.scrollTop + room)
       el.scrollTo({ top: px(start) - 2 * rem(), behavior: "smooth" });
-  }, [previewed]);
+  }, [previewed, first]);
 
   return (
     <main className="absolute inset-0 flex flex-col pt-[env(safe-area-inset-top)]">
@@ -178,15 +195,26 @@ export function PhoneCalendar({
             >
               <span
                 key={`${term}-${week}`}
-                className="anim-swap text-[1.125rem] leading-6 font-strong"
+                className="anim-swap shrink-0 text-[1.125rem] leading-6 font-strong"
               >
                 Week {week + 1}
               </span>
               <span className="flex items-center gap-1 text-base whitespace-nowrap text-muted-foreground">
-                {term}
+                {termName(term)}
                 <Icon name="chevron-down" className="size-3.5" />
               </span>
             </button>
+            <span className="flex-1" />
+            {openRegister && (
+              <button
+                type="button"
+                aria-label="CRNs to register"
+                onClick={openRegister}
+                className="anim-pop-in interactive focus-ring flex size-[2.5rem] shrink-0 items-center justify-center rounded-pill"
+              >
+                <Icon name="list" className="size-[1.5rem]" />
+              </button>
+            )}
             <button
               type="button"
               aria-label="Find a course"
@@ -229,7 +257,7 @@ export function PhoneCalendar({
           aria-label="Term"
           className="flex gap-0.5 rounded-pill bg-muted p-[3px]"
         >
-          {Object.keys(TERMS).map((t) => (
+          {terms.map((t) => (
             // biome-ignore lint/a11y/useSemanticElements: a segmented control of buttons; a native radio can't be drawn as one
             <button
               type="button"
@@ -243,17 +271,17 @@ export function PhoneCalendar({
                   "bg-background font-strong text-foreground shadow-ui-sm",
               )}
             >
-              {t}
+              {termName(t)}
             </button>
           ))}
         </div>
         <div className="grid grid-cols-4 gap-2">
-          {Array.from({ length: TERMS[term][1] }, (_, w) => {
-            const mon = mondayOf(term, w);
+          {Array.from({ length: span?.weeks ?? 0 }, (_, w) => {
+            const mon = span ? mondayOf(span, w) : "";
             return (
               <button
                 type="button"
-                key={mon.getTime()}
+                key={mon}
                 onClick={() => {
                   setWeek(w);
                   setWeeksOpen(false);
@@ -273,7 +301,7 @@ export function PhoneCalendar({
                     w === week && "text-primary-foreground/70",
                   )}
                 >
-                  {month(mon)} {mon.getDate()}
+                  {formatDate(mon, false)}
                 </span>
               </button>
             );
@@ -331,8 +359,8 @@ export function PhoneCalendar({
           <div className="grid shrink-0 grid-cols-[3rem_repeat(5,minmax(0,1fr))] border-b-(length:--border-width) border-border/70">
             <div />
             {DAYS.map((d, i) => {
-              const date = addDays(monday, i);
-              const now = date.toDateString() === today;
+              const date = monday && addDays(monday, i);
+              const now = date === today;
               return (
                 <div
                   key={d}
@@ -355,7 +383,7 @@ export function PhoneCalendar({
                       {d.slice(0, 3)}
                     </span>
                     <span className="font-strong tabular-nums">
-                      {date.getDate()}
+                      {date && +date.slice(8)}
                     </span>
                   </span>
                 </div>
@@ -368,7 +396,7 @@ export function PhoneCalendar({
             className="event-type min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
           >
             <div
-              style={{ height: `${ROWS.length * 5}rem` }}
+              style={{ height: `${rows.length * 5}rem` }}
               className="relative grid grid-cols-[3rem_repeat(5,minmax(0,1fr))]"
             >
               {/* Hour lines run under the times too, like a ruled page; each time hangs just below its line. */}
@@ -377,7 +405,7 @@ export function PhoneCalendar({
                 className="pointer-events-none absolute inset-y-0 right-0 left-[0.5rem] flex flex-col"
               >
                 {/* 7 AM's line is the day row's own border, so the top rests right on it. */}
-                {ROWS.map((h) => (
+                {rows.map((h) => (
                   <div
                     key={h}
                     className="flex-1 border-t-(length:--border-width) border-border/60 first:border-t-0"
@@ -385,7 +413,7 @@ export function PhoneCalendar({
                 ))}
               </div>
               <div className="flex flex-col">
-                {ROWS.map((h) => (
+                {rows.map((h) => (
                   <div key={h} className="relative flex-1">
                     <span className="absolute top-1 left-[0.5rem] text-axis leading-4 font-medium whitespace-nowrap text-muted-foreground/80 tabular-nums">
                       {((h + 11) % 12) + 1} {h < 12 ? "AM" : "PM"}
@@ -393,17 +421,16 @@ export function PhoneCalendar({
                   </div>
                 ))}
               </div>
-              {DAYS.map((d, day) => (
+              {DAYS.map((d, column) => (
                 <div
                   key={d}
                   className={cn(
                     "relative isolate border-l-(length:--border-width) border-border/50",
-                    placed[day].some((p) => p.e.pop !== undefined) && "z-1",
+                    placed[column].some((p) => p.e.pop !== undefined) && "z-1",
                   )}
                 >
-                  {/* Classes are placed on 8 AM – 8 PM; the 7 AM hour sits above, 8 – 10 PM below. */}
-                  <div className="absolute inset-x-0 top-[5rem] bottom-[10rem]">
-                    {placed[day].map(
+                  <div className="absolute inset-0">
+                    {placed[column].map(
                       ({ e, style }) =>
                         e.pop !== undefined && (
                           <Landing
@@ -414,7 +441,7 @@ export function PhoneCalendar({
                           />
                         ),
                     )}
-                    {placed[day].map(({ e, small, alone, text, style }) => {
+                    {placed[column].map(({ e, small, alone, text, style }) => {
                       const live = !adding && !e.preview;
                       return (
                         <button
@@ -423,7 +450,7 @@ export function PhoneCalendar({
                           style={inset(style)}
                           tabIndex={live ? 0 : -1}
                           aria-disabled={!live || undefined}
-                          aria-label={`${e.code} ${e.type} ${e.section}, ${WEEKDAYS[day]} ${span(e.start, e.end)}`}
+                          aria-label={`${e.code} ${e.type} ${e.section}, ${WEEKDAYS[column]} ${tight(e.start, e.end)}`}
                           onClick={() =>
                             !swiped.current && live && edit(e.course, e.type)
                           }

@@ -8,6 +8,7 @@ import {
   CaretUpDown,
   Check,
   Hourglass,
+  ListChecks,
   MagnifyingGlass,
   SquaresFour,
   User,
@@ -28,6 +29,7 @@ const icons = {
   user: User,
   hourglass: Hourglass,
   grid: SquaresFour,
+  list: ListChecks,
 } as const;
 
 export type IconName = keyof typeof icons;

@@ -1,11 +1,4 @@
-// How classes share a day on the calendar, and how a section's times and seats read in the sidebar. Pure: no catalogue.
-import { DAYS, type Meeting, range, slots } from "./time.ts";
-
-export const overlaps = (a: Meeting[], b: Meeting[]) =>
-  a.some((x) =>
-    b.some((y) => x.day === y.day && x.start < y.end && y.start < x.end),
-  );
-
+// How classes at the same time share a day on the calendar. Pure: no catalogue.
 /** Lays out one day's meetings: ones that overlap (chains included) each get their own lane. */
 export function lanes<T extends { start: number; end: number }>(
   items: T[],
@@ -67,30 +60,4 @@ export function stack<T extends { start: number; end: number }>(
       alone: !met.length,
     };
   });
-}
-
-/** "Mon", "Mon & Thu", "Tue, Wed & Fri". */
-export function days(ds: number[]) {
-  const n = ds.map((d) => DAYS[d]);
-  return n.length < 2
-    ? n.join("")
-    : `${n.slice(0, -1).join(", ")} & ${n.at(-1)}`;
-}
-
-/** A section's times as sidebar lines: ["Mon & Thu · 10:00 – 11:20 AM"]. */
-export function when(text: string) {
-  const s = slots(text);
-  return s.length
-    ? s.map((x) => `${days([...x.days])} · ${range(x.start, x.end)}`)
-    : ["Time to be announced"];
-}
-
-// ponytail: the catalogue has no enrolment numbers, so seats are made up from the CRN. Use real seats once the data has them.
-export function seats(crn: string): { left?: number; waitlist?: number } {
-  const n = +crn;
-  return n % 9 === 0
-    ? { waitlist: (n % 5) + 1 }
-    : n % 4 === 0
-      ? { left: (n % 6) + 2 }
-      : {};
 }

@@ -1,11 +1,14 @@
 // The sidebar's first page: the term, the search field and the courses it finds.
 import type { RefObject } from "preact";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { displayCode } from "../../catalog/codes.ts";
 import { cn } from "../cn.ts";
-import { offered } from "../courses.ts";
-import type { Added } from "../plan.ts";
-import { TERMS } from "../terms.ts";
+import { find, offered, warmSearch } from "../courses.ts";
+import { loadCourse } from "../data.ts";
+import { termName } from "../format.ts";
+import type { Entry } from "../schedule.ts";
 import { Badge } from "./ui/badge.tsx";
+import { Button } from "./ui/button.tsx";
 import { Icon } from "./ui/icon.tsx";
 import { Input } from "./ui/input.tsx";
 import { ScrollArea } from "./ui/scroll-area.tsx";
@@ -18,21 +21,17 @@ import {
 } from "./ui/select.tsx";
 
 /** The empty search box cycles through real courses as hints, like A12. One clock, so the phone's bar and field agree. */
-export function useHint(term: string) {
+export function useHint() {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setTick((n) => n + 1), 3000);
     return () => clearInterval(t);
   }, []);
-  const courses = offered(term)
-    .map(([, c]) => c)
-    .sort((a, b) => a.code.localeCompare(b.code));
-  if (!courses.length) return "No courses";
-  if (tick === 0) return "Find a course";
-  return [
-    courses[(tick * 7) % courses.length].code,
-    courses[(tick * 11) % courses.length].title,
-  ][tick % 2];
+  const courses = offered.value;
+  if (tick === 0 || !courses.length) return "Find a course";
+  return tick % 2
+    ? courses[(tick * 11) % courses.length][1]
+    : displayCode(courses[(tick * 7) % courses.length][0]);
 }
 
 /** Lochie's status pill: a filled check in a soft green pill, popping in when a course lands on the schedule. */
@@ -50,10 +49,17 @@ function OnSchedule() {
   );
 }
 
+/** How many courses the list draws at first, and how many more each time its end scrolls into sight. */
+const PAGE = 60;
+
 export function CourseList({
   term,
+  terms,
   setTerm,
-  schedules,
+  added,
+  status,
+  retry,
+  register,
   query,
   setQuery,
   phone,
@@ -65,9 +71,17 @@ export function CourseList({
   onClose,
   open,
 }: {
+  /** The term on show and every term there is, as codes ("202609"). */
   term: string;
+  terms: string[];
   setTerm: (t: string) => void;
-  schedules: Record<string, Added[]>;
+  /** The term's schedule. */
+  added: Entry[];
+  /** Whether the term's courses have arrived, are on their way, or didn't make it. */
+  status: "ready" | "loading" | "failed";
+  retry: () => void;
+  /** Opens the CRN list. */
+  register: () => void;
   hint: string;
   searching?: boolean;
   /** Phone: the field sits in the calendar's header, the list is the search page under it. */
@@ -80,14 +94,23 @@ export function CourseList({
   onClose: () => void;
   open: (code: string) => void;
 }) {
-  const added = schedules[term] ?? [];
-  const courses = useMemo(() => offered(term), [term]);
-  const q = query.trim().toLowerCase();
-  const shown = q
-    ? courses.filter(([k, c]) =>
-        `${k} ${c.code} ${c.title}`.toLowerCase().includes(q),
-      )
-    : courses;
+  const courses = offered.value;
+  const found = find(query);
+  // A term has some 1,800 courses: draw a page, and another whenever the list's end comes into sight.
+  const of = `${term} ${query}`;
+  const [pages, setPages] = useState({ of, n: 1 });
+  const shown = found.slice(0, (pages.of === of ? pages.n : 1) * PAGE);
+  const more = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = more.current;
+    if (!el) return;
+    const seen = new IntersectionObserver(([end]) => {
+      if (end.isIntersecting)
+        setPages((p) => ({ of, n: p.of === of ? p.n + 1 : 2 }));
+    });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [of, shown.length]);
 
   // ⌘K (or /) jumps to the search from anywhere.
   useEffect(() => {
@@ -104,8 +127,12 @@ export function CourseList({
     return () => removeEventListener("keydown", onKey);
   }, [input]);
 
-  const terms = (
-    <Select value={term} onValueChange={(v) => v && setTerm(v)}>
+  const termSelect = terms.length > 0 && (
+    <Select
+      value={term}
+      items={terms.map((t) => ({ value: t, label: termName(t) }))}
+      onValueChange={(v) => v && setTerm(v)}
+    >
       <SelectTrigger
         size="lg"
         aria-label="Term"
@@ -121,13 +148,13 @@ export function CourseList({
         sideOffset={8}
         className="min-w-52 rounded-xl! border-transparent! shadow-ui-lg [&>[data-slot=select-list]]:p-1.5"
       >
-        {Object.keys(TERMS).map((t) => (
+        {terms.map((t) => (
           <SelectItem
             key={t}
             value={t}
             className="h-11 rounded-lg pr-10 pl-3 text-base font-medium data-highlighted:bg-muted [&_[data-slot=select-item-indicator]]:right-3.5"
           >
-            {t}
+            {termName(t)}
           </SelectItem>
         ))}
       </SelectContent>
@@ -146,7 +173,10 @@ export function CourseList({
         value={query}
         disabled={!courses.length}
         enterKeyHint="go"
-        onFocus={onSearch}
+        onFocus={() => {
+          warmSearch();
+          onSearch();
+        }}
         onInput={(e) => setQuery(e.currentTarget.value)}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
@@ -188,26 +218,49 @@ export function CourseList({
   const list = (
     <ScrollArea className="flex-1">
       <div className="flex flex-col px-2 pt-2 pb-4">
-        {shown.map(([k, c]) => (
+        {shown.map(([k, name]) => (
           <button
             type="button"
             key={k}
             onClick={() => open(k)}
+            // Its description is on its way by the time the press lands.
+            onPointerEnter={() => loadCourse(k).catch(() => {})}
             className="interactive focus-ring flex flex-col rounded-lg px-3 py-3.5 text-left hover:bg-accent"
           >
             <span className="flex h-6 items-center justify-between gap-2">
-              <span className="text-base leading-6 font-strong">{c.code}</span>
+              <span className="text-base leading-6 font-strong">
+                {displayCode(k)}
+              </span>
               {added.some((a) => a.code === k) && <OnSchedule />}
             </span>
-            <span className="text-base leading-6">{c.title}</span>
+            <span className="text-base leading-6">{name}</span>
           </button>
         ))}
+        {shown.length < found.length && <div ref={more} className="h-px" />}
         {!shown.length && (
-          <p className="px-3 py-6 text-base text-muted-foreground">
-            {courses.length
-              ? `No courses match “${query.trim()}”.`
-              : `No courses are offered in ${term}.`}
-          </p>
+          <div className="flex flex-col items-start gap-3 px-3 py-6 text-base text-muted-foreground">
+            {status === "failed" ? (
+              <>
+                <p>The courses didn't load.</p>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={retry}
+                  className="rounded-pill font-strong"
+                >
+                  Try again
+                </Button>
+              </>
+            ) : (
+              <p>
+                {status === "loading"
+                  ? "Loading courses…"
+                  : courses.length
+                    ? `No courses in ${termName(term)} match “${query.trim()}”.`
+                    : `No courses are offered in ${termName(term)}.`}
+              </p>
+            )}
+          </div>
         )}
       </div>
     </ScrollArea>
@@ -243,12 +296,30 @@ export function CourseList({
     <>
       <div className="flex h-18 shrink-0 items-center justify-between gap-3 px-5">
         <h1 className="text-title font-strong">Courses</h1>
-        {terms}
+        {termSelect}
       </div>
       <div className="box-content flex h-14 shrink-0 items-end px-5 pt-px">
         {search}
       </div>
       {list}
+      {/* The way to the CRNs, once there's a schedule to register. */}
+      {added.length > 0 && (
+        <div className="anim-swap flex shrink-0 items-center justify-between gap-3 border-t-(length:--border-width) border-border py-3 pr-3.5 pl-5">
+          <span className="truncate text-base text-muted-foreground">
+            {added.length} {added.length === 1 ? "course" : "courses"} in{" "}
+            {termName(term)}
+          </span>
+          <Button
+            variant="secondary"
+            size="lg"
+            onClick={register}
+            className="rounded-pill font-strong"
+          >
+            <Icon name="list" />
+            CRNs
+          </Button>
+        </div>
+      )}
     </>
   );
 }

@@ -94,14 +94,6 @@ export const termClashes = computed(() => clashes(termBlocks.value));
 export const offered = (code: string) =>
   terms.value.filter((t) => sections.value[t]?.[code]?.length);
 
-/** The course as it is on a term's schedule, or a blank one to choose sections into (see choose in schedule.ts). */
-export const draft = (code: string, on = term.value): Entry =>
-  picks.value[on]?.find((entry) => entry.code === code) ?? {
-    code,
-    crns: [],
-    color: 0,
-  };
-
 /**
  * Replaces the current term's picks, e.g. setEntries(add(entries.value, …)).
  * Pass `code` to change another term's, as an undo made after a term switch does.

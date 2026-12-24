@@ -1,17 +1,56 @@
-// The app: which term and week, each term's schedule, and where the course flow is. Wide, a sidebar beside the
-// calendar; under 640px, the phone layout.
+// The app: where the course flow is, which week is on show, and the preview, over the store's term and schedules.
+// Wide, a sidebar beside the calendar; under 640px, the phone layout.
+import { effect } from "@preact/signals";
 import { useSyncExternalStore } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { blocks } from "./blocks.ts";
+import { displayCode } from "../catalog/codes.ts";
+import type { Section } from "../catalog/terms.ts";
+import { announce, type Moment } from "./announce.ts";
 import { Calendar } from "./components/calendar.tsx";
 import { CourseList, useHint } from "./components/course-list.tsx";
 import { PhoneCalendar } from "./components/phone-calendar.tsx";
+import { Register } from "./components/register.tsx";
 import { Tray } from "./components/tray.tsx";
 import { Button } from "./components/ui/button.tsx";
-import { course, many, options, type Section, steps } from "./courses.ts";
-import { type Added, type Picks, put, STARTING, type View } from "./plan.ts";
-import { TERMS } from "./terms.ts";
-import { freeTone, PREVIEW, TONES } from "./tones.ts";
+import { today } from "./dates.ts";
+import { event, type WeekEvent } from "./events.ts";
+import { aType } from "./format.ts";
+import type { View } from "./plan.ts";
+import {
+  blocks,
+  choices,
+  choose,
+  type Entry,
+  hours as hoursOf,
+  missingTypes,
+  nextStep,
+  options,
+  picked,
+  settle,
+  week as weekOf,
+} from "./schedule.ts";
+import {
+  sections as allSections,
+  drop,
+  entries,
+  failed,
+  index,
+  loadEveryTerm,
+  notice,
+  offered,
+  picks,
+  place,
+  retry,
+  saved,
+  termBlocks,
+  termSections,
+  term as termSignal,
+  termSpan,
+  terms,
+  type Undo,
+} from "./store.ts";
+import { PREVIEW, TONES } from "./tones.ts";
+import { mondayOf, startWeek } from "./weeks.ts";
 
 /** Below 640px wide the app is the phone layout: the calendar full screen, with the course flow in a sheet over it. */
 export const PHONE = "(max-width: 639px)";
@@ -26,22 +65,97 @@ const usePhone = () =>
   );
 
 const clamp = (w: number) => Math.min(520, Math.max(260, Math.round(w)));
-const tone = (a: Added) => TONES[a.tone % TONES.length];
+const tone = (a: Entry) => TONES[a.color % TONES.length];
+/** A course with nothing chosen yet (it gets its colour when it lands on the schedule). */
+const blank = (code: string): Entry => ({ code, crns: [], color: 0 });
+
+/**
+ * Tells screen readers what changed on the schedule (announce.ts): a course added or removed, one that still needs
+ * a lab, a new term. Rendered once, so no flow has to announce anything itself.
+ */
+function Live() {
+  const [text, setText] = useState("");
+  useEffect(() => {
+    let was: Moment | null = null;
+    return effect(() => {
+      const sections = termSections.value;
+      const now: Moment = {
+        term: termSignal.value,
+        codes: entries.value.map((e) => e.code),
+        clashes: null, // not said: the week doesn't show them yet either
+        missing: sections
+          ? entries.value.flatMap((e) =>
+              missingTypes(picked(e, sections), sections[e.code] ?? []).map(
+                (type) => `${displayCode(e.code)} needs ${aType(type)}`,
+              ),
+            )
+          : null,
+      };
+      if (was) {
+        const said = announce(was, now);
+        if (said) setText(said);
+      }
+      was = now;
+    });
+  }, []);
+  return (
+    <p className="sr-only" aria-live="polite">
+      {text}
+    </p>
+  );
+}
+
+/** A word from the app at the bottom of the screen, with the one thing to do about it: Undo, Try again. */
+function Pill({
+  text,
+  action,
+  onAction,
+}: {
+  text: string;
+  action: string;
+  onAction: () => void;
+}) {
+  return (
+    <div
+      key={text}
+      role="status"
+      className="anim-pop-in fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-pill bg-primary py-1.5 pr-1.5 pl-4 text-primary-foreground shadow-ui-lg"
+    >
+      <span className="truncate">{text}</span>
+      <Button
+        variant="secondary"
+        size="md"
+        className="rounded-pill font-strong"
+        onClick={onAction}
+      >
+        {action}
+      </Button>
+    </div>
+  );
+}
 
 export function App() {
-  const [term, setTermOnly] = useState("Fall 2026");
-  const [week, setWeek] = useState(0);
+  const phone = usePhone();
+  const term = termSignal.value;
+  const sections = termSections.value;
+  const span = termSpan.value;
+  const added = entries.value;
+  /** A course's sections in a term; none while they load, or if it isn't offered. */
+  const sectionsOf = (code: string, t = term): Section[] =>
+    allSections.value[t]?.[code] ?? [];
+  // The week on show: the one chosen in this term, or else today's (the first whole one, out of term).
+  const [chosen, setChosen] = useState<{ term: string; week: number } | null>(
+    null,
+  );
+  const week = !span
+    ? 0
+    : chosen?.term === term
+      ? Math.min(chosen.week, span.weeks - 1)
+      : startWeek(span, today());
+  const setWeek = (w: number) => setChosen({ term, week: w });
   const setTerm = (t: string) => {
-    setTermOnly(t);
-    setWeek(0);
+    termSignal.value = t;
   };
-  // One schedule per term; the starting courses are all Fall ones.
-  const [schedules, setSchedules] = useState<Record<string, Added[]>>({
-    "Fall 2026": STARTING,
-  });
-  const added = schedules[term] ?? [];
-  const setAdded = (list: Added[]) =>
-    setSchedules((s) => ({ ...s, [term]: list }));
   const [view, setViewOnly] = useState<View>({ page: "list" });
   const [hover, setHover] = useState<Section | null>(null); // the section under the pointer (on phone: the one tapped), previewed on the calendar
   // Any move through the flow drops the preview. In the same update, not an effect: a row that appears under a resting
@@ -50,31 +164,33 @@ export function App() {
     setHover(null);
     setViewOnly(v);
   };
-  const phone = usePhone();
   const [query, setQuery] = useState(""); // kept here so it survives a trip to a course and back
   const searchInput = useRef<HTMLInputElement>(null);
-  const hint = useHint(term);
-  // The course just removed, from place `at` (or moved to `to`), for a few seconds.
-  const [undo, setUndo] = useState<{
-    term: string;
-    entry: Added;
-    at: number;
-    to?: string;
-  } | null>(null);
+  const hint = useHint();
+  // The undo on offer (a course removed or moved), for a few seconds.
+  const latest = notice.value;
+  const [expired, setExpired] = useState<Undo | null>(null);
   useEffect(() => {
-    if (!undo) return;
-    const t = setTimeout(() => setUndo(null), 5000);
+    if (!latest) return;
+    const t = setTimeout(() => setExpired(latest), 5000);
     return () => clearTimeout(t);
-  }, [undo]);
+  }, [latest]);
+  const undo = latest !== expired ? latest : null;
+  const [toldUnsaved, setToldUnsaved] = useState(false);
   const [searching, setSearching] = useState(false); // phone: the header's search field has become the page
-  const [width, setWidth] = useState(
-    () => Number(localStorage.getItem("sidebar-width")) || 357,
-  );
+  const [width, setWidth] = useState(() => {
+    try {
+      return Number(localStorage.getItem("sidebar-width")) || 357;
+    } catch {
+      return 357; // storage refused: the schedule's own pill says so
+    }
+  });
   const [dragging, setDragging] = useState(false);
-  useEffect(
-    () => localStorage.setItem("sidebar-width", String(width)),
-    [width],
-  );
+  useEffect(() => {
+    try {
+      localStorage.setItem("sidebar-width", String(width));
+    } catch {}
+  }, [width]);
   // The sections just put on the schedule pop from grey into their colour, once.
   const [pop, setPop] = useState<{ code: string; sections: string[] } | null>(
     null,
@@ -84,74 +200,55 @@ export function App() {
     const t = setTimeout(() => setPop(null), 1500);
     return () => clearTimeout(t);
   }, [pop]);
+  // A course's page says which other terms it could move to: that takes their sections.
+  const onCourse = view.page === "course";
+  useEffect(() => {
+    if (onCourse) loadEveryTerm();
+  }, [onCourse]);
 
   /**
-   * Put a course on term `to`'s schedule with these picks, and show its page (now with Change sections and Remove).
-   * Moving (`from` another term) takes it off that term, keeps its colour if it's free, and offers an undo.
+   * Put a course on term `to`'s schedule with its chosen sections, and show its page (now with Change sections and
+   * Remove). Moving (`from` another term) takes it off that term, keeps its colour if it's free, and offers an undo.
    */
-  function commit(code: string, picks: Picks, from?: string, to = term) {
-    const list = schedules[to] ?? [];
-    const had = list.find((a) => a.code === code);
-    const entry = from
-      ? schedules[from]?.find((a) => a.code === code)
-      : undefined;
-    const tone =
-      had?.tone ??
-      (entry &&
-      !list.some((a) => a.tone % TONES.length === entry.tone % TONES.length)
-        ? entry.tone
-        : freeTone(list));
-    setSchedules((s) => ({
-      ...s,
-      ...(from && { [from]: (s[from] ?? []).filter((a) => a.code !== code) }),
-      [to]: put(s[to] ?? [], { code, picks, tone }),
-    }));
+  function commit(entry: Entry, from?: string, to = term) {
+    const had = picks.value[to]?.find((e) => e.code === entry.code);
+    place(entry, to, from);
     setPop({
-      code,
-      sections: Object.values(picks)
-        .filter((p) => had?.picks[p[0]]?.[1] !== p[1])
-        .map((p) => p[1]),
+      code: entry.code,
+      sections: sectionsOf(entry.code, to)
+        .filter((s) => entry.crns.includes(s.crn) && !had?.crns.includes(s.crn))
+        .map((s) => s.number),
     });
-    if (entry && from)
-      setUndo({ term: from, entry, at: schedules[from].indexOf(entry), to });
-    setView({ page: "course", code });
+    setView({ page: "course", code: entry.code });
   }
-  /** Go to step i of a course's picker, filling in any step with only one section on the way; past the last step, add it. */
-  function goTo(
-    code: string,
-    picks: Picks,
-    i: number,
+  /**
+   * On through a course's choices, from the one just made (`type`; none to start): whatever is no choice is filled
+   * in, the next real choice gets its page, and a course with nothing left to choose goes on the schedule.
+   */
+  function go(
+    entry: Entry,
+    type: string | undefined,
+    editing: boolean,
     from?: string,
     to = term,
   ) {
-    const st = steps(code);
-    for (; i < st.length && !many(code, i); i++)
-      picks = { ...picks, [st[i]]: options(code, st[i])[0] };
-    if (i < st.length)
-      setView({ page: "pick", code, step: i, picks, editing: false, from });
-    else commit(code, picks, from, to);
-  }
-  /** Back from step i: the nearest earlier step with a real choice, else the course page (a move that's backed out of goes home). */
-  function back(code: string, picks: Picks, i: number, from?: string) {
-    while (--i >= 0)
-      if (many(code, i))
-        return setView({
-          page: "pick",
-          code,
-          step: i,
-          picks,
-          editing: false,
-          from,
-        });
-    leave({ page: "course", code });
+    const list = sectionsOf(entry.code, to);
+    const settled = settle(entry, list);
+    const next = nextStep(settled, list, type, editing);
+    if (next)
+      setView({
+        page: "pick",
+        code: entry.code,
+        type: next,
+        entry: settled,
+        editing,
+        from,
+      });
+    else if (settled.crns.length) commit(settled, from, to);
   }
   /** Leave the flow for v; a move in progress is called off, back to the term it started from. */
   const leave = (v: View) => {
-    if (view.page === "pick" && view.from) {
-      const from = view.from;
-      setTermOnly(from);
-      setWeek((w) => Math.min(w, TERMS[from][1] - 1));
-    }
+    if (view.page === "pick" && view.from) setTerm(view.from);
     setView(v);
   };
   /** Move the open course to another term: the term switches, and its sections are chosen there (they differ by term). */
@@ -159,48 +256,51 @@ export function App() {
     if (view.page !== "course") return;
     const from = term;
     const code = view.code;
-    const go = () => {
-      setTermOnly(to);
-      setWeek((w) => Math.min(w, TERMS[to][1] - 1));
-      goTo(code, {}, 0, from, to);
+    const start = () => {
+      setTerm(to);
+      go(blank(code), undefined, false, from, to);
     };
     // Phone, nothing to choose: the tray drops first, then the term switches and the course lands (with its pop).
-    if (phone && !steps(code).some((_, i) => many(code, i)))
+    const list = sectionsOf(code, to);
+    if (phone && !nextStep(settle(blank(code), list), list))
       close(() => {
-        go();
+        start();
         setView({ page: "list" });
       });
-    else go();
+    else start();
   };
 
   const picking = view.page === "pick" ? view : null;
-  const previewPicks =
-    picking &&
-    (hover ? { ...picking.picks, [hover[0]]: hover } : picking.picks);
+  const monday = span && mondayOf(span, week);
+  /** A course's classes in the week on show. */
+  const cards = (entry: Entry) =>
+    sections && monday ? weekOf(blocks([entry], sections), monday) : [];
   // Changing one section (editing) greys only that one; the rest of the course keeps its colour.
-  const only = picking?.editing ? steps(picking.code)[picking.step] : null;
+  const mine = picking?.editing
+    ? added.find((a) => a.code === picking.code)
+    : undefined;
+  const previews = picking
+    ? cards(
+        hover
+          ? choose(picking.entry, hover, sectionsOf(picking.code))
+          : picking.entry,
+      ).map((card) =>
+        mine && card.block.section.type !== picking.type
+          ? event(card, tone(mine), false)
+          : event(card, PREVIEW, true),
+      )
+    : [];
   // A course being changed is drawn in its own place on the list, so its cards don't trade places with ones at the same time.
-  const previews =
-    picking && previewPicks
-      ? Object.values(previewPicks).flatMap((s) => {
-          const mine =
-            only && s[0] !== only
-              ? added.find((a) => a.code === picking.code)
-              : undefined;
-          return blocks(
-            picking.code,
-            { [s[0]]: s },
-            mine ? tone(mine) : PREVIEW,
-            !mine,
-          );
-        })
-      : [];
-  const events = added.flatMap((a) =>
+  const drawn = added.flatMap((a) =>
     a.code === picking?.code
       ? previews
-      : blocks(a.code, a.picks, tone(a), false),
+      : cards(a).map((card) => event(card, tone(a), false)),
   );
-  if (!added.some((a) => a.code === picking?.code)) events.push(...previews);
+  if (!added.some((a) => a.code === picking?.code)) drawn.push(...previews);
+  // (Two meetings of a section at the same time, in different rooms, are one class on the week.)
+  const events: WeekEvent[] = [
+    ...new Map(drawn.map((e) => [e.key, e])).values(),
+  ];
   // Just landed: numbered across the week, so each block's drops fly at their own angles.
   events
     .filter(
@@ -214,6 +314,22 @@ export function App() {
     .forEach((e, i) => {
       e.pop = i;
     });
+  // The day is as long as the schedule needs, and while a course is being chosen, as long as any of its sections
+  // would: the calendar doesn't jump as one after another is previewed.
+  const hours = hoursOf([
+    ...termBlocks.value,
+    ...(picking && sections
+      ? blocks(
+          [
+            {
+              ...blank(picking.code),
+              crns: sectionsOf(picking.code).map((s) => s.crn),
+            },
+          ],
+          sections,
+        )
+      : []),
+  ]);
 
   /** Closes the course tray: on the phone it drops away first (Family's quick exit), then the flow goes back to the list. */
   const close = (then = () => leave({ page: "list" })) => {
@@ -246,36 +362,39 @@ export function App() {
     return () => removeEventListener("keydown", onKey);
   }, []);
 
-  const remove = (code: string) => {
-    const entry = added.find((a) => a.code === code);
+  const remove = (code: string) =>
     close(() => {
-      setAdded(added.filter((a) => a.code !== code));
+      drop(code);
       setView({ page: "list" });
-      if (entry) setUndo({ term, entry, at: added.indexOf(entry) });
     });
-  };
-  const change = (code: string, type: string) => {
-    // Straight into that course's picker for the step; choosing a section saves it.
-    const a = added.find((x) => x.code === code);
-    if (a)
-      setView({
-        page: "pick",
-        code,
-        step: steps(code).indexOf(type),
-        picks: a.picks,
-        editing: true,
-      });
-  };
   /** Tapping a class changes its section, when there's another to choose; otherwise it opens the course. */
-  const edit = (code: string, type: string) =>
-    options(code, type).length > 1
-      ? change(code, type)
-      : setView({ page: "course", code });
+  const edit = (code: string, type: string) => {
+    const entry = added.find((a) => a.code === code);
+    if (!entry || !sections) return;
+    const list = sectionsOf(code);
+    // Straight into that course's picker for the step; choosing a section saves it.
+    if (options(list, type, picked(entry, sections)).length > 1)
+      setView({ page: "pick", code, type, entry, editing: true });
+    else setView({ page: "course", code });
+  };
   const adding = !!picking && !picking.editing;
+  const open = (code: string) => {
+    searchInput.current?.blur();
+    setSearching(false);
+    leave({ page: "course", code });
+  };
   const listProps = {
     term,
+    terms: terms.value,
     setTerm,
-    schedules,
+    added,
+    status: failed.value
+      ? ("failed" as const)
+      : sections && index.value.length
+        ? ("ready" as const)
+        : ("loading" as const),
+    retry,
+    register: () => setView({ page: "register" }),
     query,
     setQuery,
     phone,
@@ -288,55 +407,75 @@ export function App() {
       searchInput.current?.blur();
       setSearching(false);
     },
-    open: (code: string) => {
-      searchInput.current?.blur();
-      setSearching(false);
-      leave({ page: "course", code });
-    },
+    open,
   };
   const flow =
     view.page === "list" ? (
       <div key="list" className="anim-swap flex min-h-0 flex-1 flex-col">
         <CourseList {...listProps} />
       </div>
+    ) : view.page === "register" ? (
+      <div key="register" className="anim-swap flex min-h-0 flex-1 flex-col">
+        <Register
+          term={term}
+          entries={added}
+          sections={sections}
+          span={span}
+          phone={phone}
+          close={() => close()}
+          open={(code) => setView({ page: "course", code })}
+          choose={(code) => {
+            const entry = added.find((a) => a.code === code);
+            if (entry) go(entry, undefined, true);
+          }}
+        />
+      </div>
     ) : (
       <Tray
         view={view}
+        sections={sectionsOf(view.code)}
+        span={span}
         phone={phone}
         selected={hover}
         added={added.some((a) => a.code === view.code)}
         setView={(v) => (v.page === "list" ? close() : setView(v))}
         setHover={setHover}
-        choose={() => goTo(view.code, {}, 0)}
+        choose={() => go(blank(view.code), undefined, false)}
         back={() => {
           if (view.page !== "pick") return;
-          if (view.editing) setView({ page: "course", code: view.code });
-          else back(view.code, view.picks, view.step, view.from);
+          // Back to the nearest earlier step with a real choice, else the course page (a move that's backed out of goes home).
+          const list = sectionsOf(view.code);
+          const real = choices(
+            list,
+            list.filter((s) => view.entry.crns.includes(s.crn)),
+          );
+          const before = real[real.indexOf(view.type) - 1];
+          if (view.editing || !before)
+            leave({ page: "course", code: view.code });
+          else setView({ ...view, type: before });
         }}
         pick={(s) => {
           if (view.page !== "pick") return;
-          // Choosing the last section saves the course; changing one section (editing) saves straight away.
-          const picks = { ...view.picks, [s[0]]: s };
-          const last = !steps(view.code).some(
-            (_, i) => i > view.step && many(view.code, i),
-          );
+          // Choosing the last section saves the course; changing one section (editing) saves straight away, unless
+          // the change leaves something to choose (another lecture's lab).
+          const list = sectionsOf(view.code);
+          const entry = settle(choose(view.entry, s, list), list);
+          const last = !nextStep(entry, list, view.type, view.editing);
           // Phone: a change or a move lands on the week: the tray drops away, then the new sections pop into colour.
-          if (phone && (view.editing || (view.from && last)))
+          if (phone && last && (view.editing || view.from))
             return close(() => {
-              commit(view.code, picks, view.from);
+              commit(entry, view.from);
               setView({ page: "list" });
             });
-          if (view.editing) commit(view.code, picks);
-          else goTo(view.code, picks, view.step + 1, view.from);
+          go(entry, view.type, view.editing, view.from);
         }}
         term={term}
         moveTo={
           added.some((a) => a.code === view.code)
-            ? course(view.code).offered.filter(
+            ? offered(view.code).filter(
                 (t) =>
                   t !== term &&
-                  TERMS[t] &&
-                  !schedules[t]?.some((a) => a.code === view.code),
+                  !picks.value[t]?.some((a) => a.code === view.code),
               )
             : []
         }
@@ -344,20 +483,44 @@ export function App() {
         remove={() => remove(view.code)}
       />
     );
+  // One word from the app at a time: what went wrong first, then what can be taken back.
+  const pill =
+    failed.value && phone ? (
+      <Pill
+        text="The courses didn't load"
+        action="Try again"
+        onAction={retry}
+      />
+    ) : undo ? (
+      <Pill text={undo.text} action="Undo" onAction={undo.undo} />
+    ) : !saved.value && !toldUnsaved ? (
+      <Pill
+        text="This browser won't keep your schedule"
+        action="OK"
+        onAction={() => setToldUnsaved(true)}
+      />
+    ) : null;
 
   if (phone) {
     return (
       <div className="relative h-full overflow-hidden bg-background text-foreground">
+        <Live />
         <PhoneCalendar
           term={term}
+          terms={terms.value}
           setTerm={(t) => {
             if (t !== term && view.page !== "list")
               close(() => setView({ page: "list" }));
             setTerm(t);
           }}
+          span={span}
           week={week}
           setWeek={setWeek}
+          hours={hours}
           events={events}
+          openRegister={
+            added.length ? () => setView({ page: "register" }) : undefined
+          }
           edit={edit}
           adding={adding}
           openSearch={() => searchInput.current?.focus()}
@@ -375,47 +538,14 @@ export function App() {
             {flow}
           </section>
         )}
-        {undo && view.page === "list" && (
-          <div
-            key={undo.entry.code}
-            role="status"
-            className="anim-pop-in fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-pill bg-primary py-1.5 pr-1.5 pl-4 whitespace-nowrap text-primary-foreground shadow-ui-lg"
-          >
-            {undo.to
-              ? `Moved ${course(undo.entry.code).code} to ${undo.to}`
-              : `Removed ${course(undo.entry.code).code}`}
-            <Button
-              variant="secondary"
-              size="md"
-              className="rounded-pill font-strong"
-              onClick={() => {
-                const { term: back, entry, at, to } = undo;
-                setSchedules((s) => {
-                  const rest = (s[back] ?? []).filter(
-                    (a) => a.code !== entry.code,
-                  );
-                  return {
-                    ...s,
-                    ...(to && {
-                      [to]: (s[to] ?? []).filter((a) => a.code !== entry.code),
-                    }),
-                    [back]: [...rest.slice(0, at), entry, ...rest.slice(at)],
-                  };
-                });
-                if (to) setTerm(back);
-                setUndo(null);
-              }}
-            >
-              Undo
-            </Button>
-          </div>
-        )}
+        {view.page === "list" && pill}
       </div>
     );
   }
 
   return (
     <div className="flex h-full bg-background text-foreground">
+      <Live />
       <aside
         style={{ width: `${width}px` }}
         className="relative flex shrink-0 flex-col border-r-(length:--border-width) border-border"
@@ -453,13 +583,15 @@ export function App() {
         {flow}
       </aside>
       <Calendar
-        term={term}
+        span={span}
         week={week}
         setWeek={setWeek}
+        hours={hours}
         events={events}
         edit={edit}
         adding={adding}
       />
+      {pill}
     </div>
   );
 }
