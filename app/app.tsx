@@ -199,6 +199,10 @@ export function App() {
     let back = view.page === "list" ? opener.current : null;
     if (view.page === "list") opener.current = null;
     if (back === "search") back = searchInput.current; // the list's field is a new one each time it's drawn
+    // A class that was previewed elsewhere on the way has been drawn anew: the one with its name is it.
+    const name = back instanceof Element && !back.isConnected && back.ariaLabel;
+    if (name)
+      back = document.querySelector(`[aria-label="${CSS.escape(name)}"]`);
     const to = back?.isConnected ? back : box;
     (to as HTMLElement | null)?.focus({ preventScroll: true });
   }, [at]);
