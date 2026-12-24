@@ -10,13 +10,14 @@ layout (the calendar full screen, the course flow in a tray over it). How it loo
 | --- | --- |
 | `main.tsx` | Entry: styles, render, and (dev only) the Tint theme editor from `gui/`. |
 | `index.css` | Tailwind, the theme, and the app's own utilities: `event` (a class's colours), `event-text`, the tray, swap, pop and landing animations. |
-| `app.tsx` | `App`: where the flow is (`View`), the week on show, the preview and the landing pop, over the store's term and schedules; the flow's rules (`go`, `commit`, `move`, `remove`, `edit`); `Live` (what screen readers hear, from `announce.ts`) and `Pill` (Undo, Try again, storage refused); laid out wide or phone. |
+| `app.tsx` | `App`: where the flow is (`View`), the week on show, the preview and the landing pop, over the store's term and schedules; the flow's rules (`go`, `commit`, `move`, `remove`, `edit`); where focus goes as the flow's pages change, Esc and ⌘K; `Live` (what screen readers hear, from `announce.ts`) and `Pill` (Undo, Try again, storage refused); laid out wide or phone. |
 | `components/calendar.tsx` | `Calendar`: the wide week, with the week header and the Weeks popover. Plain props (`CalendarProps`). |
 | `components/phone-calendar.tsx` | `PhoneCalendar`: the phone week, swiped between weeks, with the Weeks tray (term and week), the search page and the way to the CRNs. Plain props (`PhoneCalendarProps`). |
 | `components/event.tsx` | `EventText` (a class's code, section and time) and `Landing` (the splash when a section lands), shared by both calendars. |
-| `components/course-list.tsx` | `CourseList` (term select, search field, the term's courses a page at a time, loading and "Try again", the way to the CRNs; on a phone its `part`s are placed by the phone calendar) and `useHint`. |
+| `components/course-list.tsx` | `CourseList` (term select, search field, the term's courses a page at a time, loading and "Try again", the way to the CRNs; on a phone its `part`s are placed by the phone calendar). |
 | `components/tray.tsx` | `Tray`: the course page, then one page per section choice, with live seats; on a phone, the tray's morph between them. `When` (a section's times as lines). |
 | `components/register.tsx` | `Register`: the term's courses with every picked section's CRN to copy (all, or one), what a course still needs, and the sections that aren't on the week (online, no set time, weekend). |
+| `components/empty-week.tsx` | `EmptyWeek`: what a term with no courses says over the calendar, with the way to the search. |
 | `components/round-button.tsx` | The round back / close button. |
 | `components/ui/` | The theme's primitives, on Base UI: `badge`, `button`, `icon`, `input`, `popover`, `scroll-area`, `select`, `tooltip`. |
 | `courses.ts` | The catalogue for the UI: `offered` (the term's courses), `find(query)` (through `search.ts`), `title`, `warmSearch`, and the hooks `useCourse` (description) and `useSeats`. |
@@ -51,9 +52,11 @@ layout (the calendar full screen, the course flow in a tray over it). How it loo
 - **State.** The schedule lives in `store.ts`; change it with `place`, `drop` or `setEntries`. A course being chosen
   is a draft `Entry` in the `View`, not on the schedule until it's complete. Scheduling logic goes in `schedule.ts`
   with a test, never in a component.
+- **Focus** follows the flow: a page that opens takes it (the sidebar, or the phone's tray), and closing gives it
+  back to what opened the flow (a class on the week, the CRNs button, the search field). `app.tsx` does this once.
 - **Undo, not "are you sure?".** A change that loses work goes through `undoable()`; the pill offers the Undo.
 - **Motion** comes from the theme's tokens and `index.css`'s utilities (`anim-swap`, `anim-morph`, `anim-tray`,
-  `anim-land`, `ease-sheet`); reduced motion is handled there.
+  `anim-land`, `anim-pill-timed`, `ease-sheet`); reduced motion is handled there.
 
 ## What the week shows
 
