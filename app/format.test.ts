@@ -4,6 +4,7 @@ import {
   column,
   days,
   NO_TIME,
+  noTime,
   range,
   termName,
   weekLabel,
@@ -131,5 +132,9 @@ describe("when", () => {
     );
     expect(when(section([]))).toEqual([]);
     expect(NO_TIME).toBe("Time to be announced");
+    expect(noTime(section([]))).toBe(NO_TIME);
+    expect(noTime({ ...section([]), delivery: "Fully Online" })).toBe(
+      "Online, no set time",
+    );
   });
 });

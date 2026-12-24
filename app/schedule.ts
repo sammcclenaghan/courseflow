@@ -147,6 +147,40 @@ export function settle(entry: Entry, sections: Section[]): Entry {
   }
 }
 
+/**
+ * The types that are a real choice, in order: the ones with more than one section to choose from. Before a lecture
+ * is picked its labs and tutorials aren't known, so every type with more than one section counts.
+ */
+export function choices(sections: Section[], picks: Section[]): string[] {
+  const lecture = picks.some((pick) => pick.type === lead(sections));
+  return steps(sections, picks).filter(
+    (type) =>
+      (lecture
+        ? options(sections, type, picks)
+        : sections.filter((s) => s.type === type)
+      ).length > 1,
+  );
+}
+
+/**
+ * Where the choosing goes once `type` is chosen (or where it starts, with no `type`): the next real choice, or
+ * undefined when the entry is complete and can go on the schedule. Changing one section (`editing`) asks only for
+ * what the change left missing, like the lab of a new lecture. Give it a settled entry (settle()).
+ */
+export function nextStep(
+  entry: Entry,
+  sections: Section[],
+  type?: string,
+  editing = false,
+): string | undefined {
+  const picks = sections.filter((s) => entry.crns.includes(s.crn));
+  const real = choices(sections, picks);
+  const next = editing
+    ? undefined
+    : real[type === undefined ? 0 : real.indexOf(type) + 1 || real.length];
+  return next ?? missingTypes(picks, sections)[0];
+}
+
 /** The types the lecture's group has that nothing is picked for yet. */
 export function missingTypes(picks: Section[], sections: Section[]): string[] {
   const leading = lead(sections);

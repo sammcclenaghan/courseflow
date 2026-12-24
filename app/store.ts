@@ -3,8 +3,9 @@
 // once, before the first render (main.tsx does).
 import { computed, effect, signal } from "@preact/signals";
 import { displayCode } from "../catalog/codes.ts";
+import type { CourseIndex } from "../catalog/courses.ts";
 import type { TermSections } from "../catalog/terms.ts";
-import { loadSections, loadTerms } from "./data.ts";
+import { loadIndex, loadSections, loadTerms } from "./data.ts";
 import { termName } from "./format.ts";
 import {
   blocks,
@@ -65,6 +66,8 @@ export const terms = signal<string[]>([]);
 export const term = signal("");
 /** Every term's picks, by term code. Change them with setEntries. */
 export const picks = signal<Record<string, Entry[]>>({});
+/** Every course's [code, title], in code order; empty until it loads. */
+export const index = signal<CourseIndex>([]);
 /** Each loaded term's sections. */
 export const sections = signal<Record<string, TermSections>>({});
 /** The current term's courses, in the order they were added. */
@@ -184,7 +187,7 @@ export const failed = signal(false);
 /** Whether this device keeps the plan. Private modes can refuse storage. */
 export const saved = signal(true);
 
-/** Loads the terms and the current term's sections, again after a failure. */
+/** Loads the terms, the course index and the current term's sections, again after a failure. */
 export function retry() {
   failed.value = false;
   // The latest term is the next one to register for, so it's where a new
@@ -193,6 +196,14 @@ export function retry() {
     (list) => {
       terms.value = list;
       if (!list.includes(term.value)) term.value = list.at(-1) ?? "";
+    },
+    () => {
+      failed.value = true;
+    },
+  );
+  loadIndex().then(
+    (list) => {
+      index.value = list;
     },
     () => {
       failed.value = true;

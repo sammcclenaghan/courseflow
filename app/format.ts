@@ -51,6 +51,9 @@ export function weekLabel(monday: string): string {
 
 /** What to say for a section with no set time (when() gives no lines). */
 export const NO_TIME = "Time to be announced";
+/** The same for one section: an online class with no meetings has no time to announce. */
+export const noTime = (section: Section) =>
+  section.delivery?.includes("Online") ? "Online, no set time" : NO_TIME;
 
 /** One line of when a section meets: "Mon & Thu" · "10:00 – 11:20 AM", and the dates when it isn't all term. */
 export type When = { days: string; time: string; dates: string };

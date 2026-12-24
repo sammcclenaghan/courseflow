@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Meeting, Section, TermSections } from "../catalog/terms.ts";
 import {
   blocks,
+  choices,
   choose,
   clashes,
   clashesOf,
@@ -11,6 +12,7 @@ import {
   freeColor,
   hours,
   missingTypes,
+  nextStep,
   onWeek,
   options,
   put,
@@ -358,6 +360,38 @@ describe("withChoice", () => {
       "T01",
     ]);
     expect(settle(draft, [])).toBe(draft);
+  });
+
+  it("walks the real choices, then says the course is ready", () => {
+    const draft = { code: "CSC110", crns: [], color: 0 };
+    const [a01, , b01] = csc110;
+    expect(choices(csc110, [])).toEqual(["Lecture", "Lab"]);
+    expect(choices(csc110, [a01])).toEqual(["Lecture", "Lab"]);
+    expect(choices(csc110, [a16])).toEqual(["Lecture"]); // A16 has one lab
+    expect(nextStep(draft, csc110)).toBe("Lecture");
+    const one = settle(choose(draft, a01, csc110), csc110);
+    expect(nextStep(one, csc110, "Lecture")).toBe("Lab");
+    const two = choose(one, b01, csc110);
+    expect(nextStep(two, csc110, "Lab")).toBeUndefined();
+    // Back at the lecture with the lab still picked, the lab is asked again.
+    expect(nextStep(two, csc110, "Lecture")).toBe("Lab");
+    // The other lecture's only lab is filled in: nothing left to choose.
+    const other = settle(choose(two, a16, csc110), csc110);
+    expect(nextStep(other, csc110, "Lecture")).toBeUndefined();
+  });
+
+  it("asks only for what a changed section left missing", () => {
+    const on = { code: "CSC110", crns: ["A16", "B24"], color: 0 };
+    const [a01, , , b02] = csc110;
+    expect(
+      nextStep(choose(on, b24, csc110), csc110, "Lab", true),
+    ).toBeUndefined();
+    const lecture = settle(choose(on, a01, csc110), csc110);
+    expect(nextStep(lecture, csc110, "Lecture", true)).toBe("Lab");
+    expect(
+      nextStep(choose(lecture, b02, csc110), csc110, "Lab", true),
+    ).toBeUndefined();
+    expect(nextStep({ code: "X", crns: [], color: 0 }, [])).toBeUndefined();
   });
 
   it("lists the types to choose, by the lecture picked", () => {
