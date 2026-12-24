@@ -23,7 +23,7 @@ export default defineConfig({
   test: {
     exclude: [...configDefaults.exclude, ".claude/**"],
     server: {
-      deps: { inline: [/@base-ui\//, /@floating-ui\//, /@phosphor-icons\//] },
+      deps: { inline: [/@base-ui\//, /@floating-ui\//] },
     },
   },
 });
