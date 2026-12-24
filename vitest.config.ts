@@ -1,5 +1,5 @@
 import { configDefaults, defineConfig } from "vitest/config";
-import { reactOnPreact } from "./vite.config.ts";
+import { compat, reactOnPreact } from "./vite.config.ts";
 
 // Separate from vite.config.ts so tests run in plain Node, without the
 // Cloudflare and Preact plugins. Agent worktrees under .claude/ hold copies of
@@ -12,7 +12,6 @@ import { reactOnPreact } from "./vite.config.ts";
 // - Base UI reads stores through the CommonJS `use-sync-external-store/shim`, which Node would again hand the real
 //   React. On React 18 and up that shim is React's own useSyncExternalStore, so here it is preact/compat's.
 //   (Its `/with-selector` is only called on React 17, which preact/compat doesn't claim to be.)
-const compat = reactOnPreact.at(-1)?.replacement ?? "preact/compat";
 export default defineConfig({
   resolve: {
     alias: [
