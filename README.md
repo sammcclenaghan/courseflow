@@ -10,7 +10,7 @@ Fourth iteration of the project: it started as a Go CLI scraper, grew into a Go 
 
 ## Stack
 
-- Preact + Signals, Hono on Cloudflare Workers
+- Preact, Base UI (on preact/compat) and Tailwind; Hono on Cloudflare Workers
 - Course data as static JSON; D1 only for saved schedules
 - Biome, TypeScript, Vitest
 
@@ -20,7 +20,10 @@ Fourth iteration of the project: it started as a Go CLI scraper, grew into a Go 
   course's code and title, for search), `courses/<subject>.json` (details), `terms/<term>.json` (sections) and
   `terms.json`. Both folders are gitignored.
 - `app/`: the Preact app; see [app/README.md](app/README.md).
+- `GUI.md` and `gui/`: the design language and its theme (`gui/theme.css`, the tokens every component uses). Read
+  GUI.md before changing how anything looks.
 - `worker/`: the Hono API.
+- `base/`: the design system's labs, where the look was worked out.
 
 ## Development
 

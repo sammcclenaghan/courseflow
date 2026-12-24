@@ -16,12 +16,13 @@
     "catalog:explore": "node catalog/explore.ts"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "5.3.0",
+    "@base-ui/react": "1.9.0",
+    "@phosphor-icons/react": "2.1.10",
     "@preact/signals": "2.11.4",
+    "clsx": "2.1.1",
     "hono": "5.0.0",
-    "motion": "15.0.2",
     "preact": "11.3.0",
-    "preact-iso": "2.12.2"
+    "tailwind-merge": "3.7.3"
   },
   "devDependencies": {
     "@babel/core": "7.29.7",
