@@ -17,11 +17,11 @@ rg -n "\b(p|px|py|m|mx|my|gap|h|w|text|rounded)-\[\d+px\]" --glob '*.{tsx,jsx}' 
 rg -n "\bduration-\d+|\bease-(in|out|in-out|linear)\b|transition-all" --glob '*.{tsx,jsx}' .
 ```
 
-Expected: no hits outside `components/ui` internals that the theme generated.
+Expected: no hits outside `app/components/ui` internals that the theme generated.
 
 ## 2. Structure
 
-- [ ] Uses `components/ui` for every control that exists there.
+- [ ] Uses `app/components/ui` for every control that exists there.
 - [ ] One primary button per view.
 - [ ] Every form control sits in a `Field` with a label.
 - [ ] Icons come from `<Icon name>` (Phosphor).

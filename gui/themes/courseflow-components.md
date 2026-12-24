@@ -1,7 +1,7 @@
 # Courseflow: components
 
 All are built on Base UI (`@base-ui/react`) and styled only with theme tokens.
-Import from `@/components/ui/<name>`.
+Import from `app/components/ui/<name>.tsx`. Only the ones the app uses are in the repo (see GUI.md); the rest of this catalog describes what the theme defines, to build from when one is needed.
 
 ## accordion
 
