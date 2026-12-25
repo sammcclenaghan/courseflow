@@ -439,20 +439,63 @@ export function registration(entries: Entry[], sections: TermSections) {
 }
 
 /**
- * Whether picking `section` would put it in a clash: chosen in place of its type's pick if the course is in the
- * week (as withChoice() would), or on its own if not.
+ * The week with `section` picked: chosen in place of its type's pick if the course is in the week (as withChoice()
+ * would), or on its own if not.
  */
+const tried = (
+  entries: Entry[],
+  sections: TermSections,
+  code: string,
+  section: Section,
+): Entry[] =>
+  entries.some((entry) => entry.code === code)
+    ? withChoice(entries, code, section, sections)
+    : [...entries, { code, crns: [section.crn], color: freeColor(entries) }];
+
+/** Whether picking `section` would put it in a clash, in the week tried() makes of it. */
 export function wouldClash(
   entries: Entry[],
   sections: TermSections,
   code: string,
   section: Section,
 ): boolean {
-  const trial = entries.some((entry) => entry.code === code)
-    ? withChoice(entries, code, section, sections)
-    : [...entries, { code, crns: [section.crn], color: freeColor(entries) }];
   return touches(
-    blocks(trial, sections),
+    blocks(tried(entries, sections, code, section), sections),
     (block) => block.section.crn === section.crn,
   );
+}
+
+/**
+ * What picking `section` would put it in a clash with, once per section it would meet: wouldClash() with the
+ * reasons, for a picker to mark the section and say why. A course still being chosen counts with what it has so
+ * far if it's among `entries` (put() it there).
+ */
+export function clashesWith(
+  entries: Entry[],
+  sections: TermSections,
+  code: string,
+  section: Section,
+) {
+  const all = clashes(
+    blocks(tried(entries, sections, code, section), sections),
+  );
+  return clashesOf(code, all).filter((c) => c.mine.section.crn === section.crn);
+}
+
+/**
+ * A schedule's conflicts, as the app counts and marks them. Everything that says "conflict" reads this one answer,
+ * so the count, the marks and what stops registration can't disagree:
+ * - one conflict is a pair of sections that ever meet at once, however many days they share: `count` of them;
+ * - both sections of a pair are in it, so each is marked: `of` has what a section (by CRN) meets;
+ * - a course is marked when any of its sections is: `courses`.
+ * So one conflict marks two sections, in one course (a lecture and its own lab) or in two.
+ */
+export function conflicts(all: Clash[]) {
+  const courses = new Set(all.flatMap((clash) => [clash.a.code, clash.b.code]));
+  const sides = [...courses].flatMap((code) => clashesOf(code, all));
+  return {
+    count: sides.length / 2, // each pair is listed from both of its sections
+    courses,
+    of: Map.groupBy(sides, (side) => side.mine.section.crn),
+  };
 }

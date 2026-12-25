@@ -10,6 +10,7 @@ import { termName } from "./format.ts";
 import {
   blocks,
   clashes,
+  conflicts,
   type Entry,
   freeColor,
   put,
@@ -86,6 +87,8 @@ export const termBlocks = computed(() =>
   termSections.value ? blocks(entries.value, termSections.value) : [],
 );
 export const termClashes = computed(() => clashes(termBlocks.value));
+/** The current term's conflicts: how many, and which sections and courses are in one (schedule.ts's conflicts). */
+export const termConflicts = computed(() => conflicts(termClashes.value));
 
 /**
  * The terms that offer a course, oldest first, among the terms whose sections have loaded: call loadEveryTerm()

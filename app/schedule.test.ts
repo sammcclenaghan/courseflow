@@ -6,6 +6,8 @@ import {
   choose,
   clashes,
   clashesOf,
+  clashesWith,
+  conflicts,
   type Entry,
   easiest,
   fits,
@@ -532,5 +534,130 @@ describe("wouldClash", () => {
     expect(wouldClash(stat, sections, "SENG265", b03)).toBe(true);
     expect(wouldClash(stat, sections, "SENG265", a01)).toBe(false);
     expect(wouldClash([], sections, "SENG265", b03)).toBe(false);
+  });
+});
+
+describe("clashesWith", () => {
+  const [a01, b03, , b05] = sections.SENG265;
+  const [, a02] = sections.STAT260;
+  const met = (list: ReturnType<typeof clashesWith>) =>
+    list.map((c) => `${c.mine.section.crn} meets ${c.other.section.crn}`);
+  it("says what a section would meet, and nothing for one that fits", () => {
+    expect(met(clashesWith(week, sections, "SENG265", b03))).toEqual([
+      "SENG265-B03 meets STAT260-A02",
+    ]);
+    expect(clashesWith(week, sections, "SENG265", b05)).toEqual([]);
+    expect(clashesWith(week, sections, "SENG265", a01)).toEqual([]);
+  });
+  it("agrees with wouldClash for every section of the term", () => {
+    for (const [code, list] of Object.entries(sections))
+      for (const s of list)
+        expect(clashesWith(week, sections, code, s).length > 0).toBe(
+          wouldClash(week, sections, code, s),
+        );
+  });
+  it("tries a lab against the lecture of the course still being chosen", () => {
+    // A lab during its own course's lecture: nothing else is on the week.
+    const own: TermSections = {
+      CSC110: course("CSC110", [
+        section("A01", "Lecture", [at([2, 3, 5], 570, 620)]),
+        section("B01", "Lab", [at([2], 510, 620)]),
+        section("B13", "Lab", [at([4], 510, 620)]),
+      ]),
+    };
+    const [lecture, b01, b13] = own.CSC110;
+    const choosing = { code: "CSC110", crns: [lecture.crn], color: 0 };
+    expect(met(clashesWith([choosing], own, "CSC110", b01))).toEqual([
+      "CSC110-B01 meets CSC110-A01",
+    ]);
+    expect(clashesWith([choosing], own, "CSC110", b13)).toEqual([]);
+    // Left out of the week, the lecture isn't there to meet.
+    expect(clashesWith([], own, "CSC110", b01)).toEqual([]);
+  });
+  it("lists a section it would meet once, however many days they share", () => {
+    const stat = [{ ...week[1], crns: ids("STAT260", ["A01"]) }];
+    // SENG 265's lecture and STAT 260's A01 share Monday, Wednesday and Thursday.
+    expect(met(clashesWith(stat, sections, "SENG265", a01))).toEqual([
+      "SENG265-A01 meets STAT260-A01",
+    ]);
+    expect(clashesWith(stat, sections, "STAT260", a02)).toEqual([]);
+  });
+});
+
+describe("conflicts", () => {
+  const of = (entries: Entry[]) =>
+    conflicts(clashes(blocks(entries, sections)));
+  const marked = (c: ReturnType<typeof conflicts>) => [...c.of.keys()].sort();
+  it("finds none in a week that fits", () => {
+    const c = of([
+      { ...week[0], crns: ids("SENG265", ["A01", "B05"]) },
+      week[1],
+    ]);
+    expect(c.count).toBe(0);
+    expect(c.courses.size).toBe(0);
+    expect(c.of.size).toBe(0);
+  });
+  it("counts one for two sections that meet, and marks both and their courses", () => {
+    const c = of(week);
+    expect(c.count).toBe(1);
+    expect(marked(c)).toEqual(["SENG265-B03", "STAT260-A02"]);
+    expect([...c.courses].sort()).toEqual(["SENG265", "STAT260"]);
+    expect(c.of.get("SENG265-B03")?.map((s) => s.other.section.crn)).toEqual([
+      "STAT260-A02",
+    ]);
+  });
+  it("counts a pair once, however many days it shares", () => {
+    const c = of([week[0], { ...week[1], crns: ids("STAT260", ["A01"]) }]);
+    expect(
+      clashes(
+        blocks(
+          [week[0], { ...week[1], crns: ids("STAT260", ["A01"]) }],
+          sections,
+        ),
+      ),
+    ).toHaveLength(3);
+    expect(c.count).toBe(1);
+    expect(marked(c)).toEqual(["SENG265-A01", "STAT260-A01"]);
+  });
+  it("counts each pair when a section meets two others", () => {
+    // A third course whose lecture meets SENG 265's lab B03 as well.
+    const more: TermSections = {
+      ...sections,
+      MATH101: course("MATH101", [
+        section("A01", "Lecture", [at([2], 700, 745)]),
+      ]),
+    };
+    const c = conflicts(
+      clashes(
+        blocks(
+          [...week, { code: "MATH101", crns: ["MATH101-A01"], color: 2 }],
+          more,
+        ),
+      ),
+    );
+    // B03 (Tue 12:00–1:20) meets MATH 101 (Tue 11:40–12:25) and STAT 260 (Tue 12:30–1:20), which miss each other.
+    expect(c.count).toBe(2);
+    expect(marked(c)).toEqual(["MATH101-A01", "SENG265-B03", "STAT260-A02"]);
+    expect(c.of.get("SENG265-B03")).toHaveLength(2);
+    expect([...c.courses].sort()).toEqual(["MATH101", "SENG265", "STAT260"]);
+  });
+  it("counts a lecture and its own lab as one conflict in one course", () => {
+    const own: TermSections = {
+      CSC110: course("CSC110", [
+        section("A01", "Lecture", [at([2, 3, 5], 570, 620)]),
+        section("B01", "Lab", [at([2], 510, 620)]),
+      ]),
+    };
+    const c = conflicts(
+      clashes(
+        blocks(
+          [{ code: "CSC110", crns: ["CSC110-A01", "CSC110-B01"], color: 0 }],
+          own,
+        ),
+      ),
+    );
+    expect(c.count).toBe(1);
+    expect(marked(c)).toEqual(["CSC110-A01", "CSC110-B01"]);
+    expect([...c.courses]).toEqual(["CSC110"]);
   });
 });
