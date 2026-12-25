@@ -8,7 +8,7 @@ layout (the calendar full screen, the course flow in a tray over it). How it loo
 
 | Module | What |
 | --- | --- |
-| `main.tsx` | Entry: styles, render, and (dev only) the Tint theme editor from `gui/`. |
+| `main.tsx` | Entry: styles and render. |
 | `index.css` | Tailwind, the theme, and the app's own utilities: `event` (a class's colours), `event-text`, the tray, swap, pop and landing animations. |
 | `app.tsx` | `App`: where the flow is (`View`), the week on show, the preview and the landing pop, over the store's term and schedules; the flow's rules (`go`, `commit`, `move`, `remove`, `edit`); where focus goes as the flow's pages change, Esc and ⌘K; `Live` (what screen readers hear, from `announce.ts`) and `Pill` (Undo, Try again, storage refused); laid out wide or phone. |
 | `components/calendar.tsx` | `Calendar`: the wide week, with the week header and the Weeks popover. Plain props (`CalendarProps`). |

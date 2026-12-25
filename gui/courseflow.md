@@ -16,4 +16,4 @@ Character: Compact and steady. Brand #171717, mono neutrals, brand primary actio
 | Motion | snappy: press 120ms, popups 170ms, toggles 150ms |
 | Icons | Phosphor, weight bold (the paths, in `app/components/ui/icon.tsx`) |
 
-The exact values are in `gui/themes/courseflow.css` and `gui/theme-contract.md`.
+The exact values are in `gui/theme.css` and `gui/theme-contract.md`.

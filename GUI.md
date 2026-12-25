@@ -6,10 +6,9 @@ components in `app/components/ui`. Use the tokens and components; never hard-cod
 radius, shadow, duration or icon.
 
 - Full token reference: `gui/theme-contract.md`
-- This theme's values: `gui/themes/courseflow.md`
-- Component catalog: `gui/themes/courseflow-components.md`
+- This theme's values: `gui/courseflow.md`
+- Component catalog: `gui/components.md`
 - How to check your work: `gui/verification.md`
-- Skills: `.agents/skills/tint-ui` (build), `tint-convert` (move existing UI onto the theme), `tint-audit` (review)
 
 ## Character: Compact and steady
 
@@ -62,12 +61,10 @@ In `app/components/ui`, only the ones the app uses, so the bundle carries nothin
 - `select`: One choice from a list in a popup. (Select, SelectLabel, SelectTrigger, SelectValue, SelectContent, SelectItem, SelectGroup, …)
 - `tooltip`: Short label on hover or focus. Never put essential information only in a tooltip. (TooltipProvider, Tooltip, TooltipTrigger, TooltipContent)
 
-The theme has more (dialog, menu, tabs, toast…): `gui/themes/courseflow-components.md` is the catalog. Add one to
+The theme has more (dialog, menu, tabs, toast…): `gui/components.md` is the catalog. Add one to
 `app/components/ui` when the app needs it, built on Base UI (`@base-ui/react`, which runs here on preact/compat; see
 `vite.config.ts`) with the same tokens and utilities.
 
 ## Before you finish
 
 Run the checks in `gui/verification.md`. A change isn't done until it passes them in light and dark.
-
-<!-- tint-settings (Tint reads this to import the theme back; font files are in gui/tint.json): {"name":"Courseflow","x":0.444,"y":0.859,"brand":"#171717","neutrals":"mono","primary":"brand","success":"#3FC273","warning":"#FBC665","danger":"#f93415","info":"#0091ff","fontSans":"allo","fontDisplay":"same","fontMono":"ui-mono","customFonts":[],"size":15,"ratio":1.2,"weightBody":400,"weightMedium":500,"weightStrong":600,"letterHeading":-0.018,"letterBody":-0.003,"leadingBody":1.45,"leadingHeading":1.15,"unit":3.5,"control":34,"radius":12,"radiusCard":20,"pill":true,"borderWidth":1,"shadow":"soft","shadowStrength":1,"ringWidth":2,"ringOffset":2,"ringOpacity":60,"hoverAmount":8,"hoverLift":false,"pressScale":0.97,"disabledOpacity":0.5,"buttonStyle":"solid","inputStyle":"outline","cardStyle":"flat","motion":"snappy","press":{"curve":"out","duration":120,"stiffness":400,"damping":26},"overlay":{"curve":"out","duration":170,"stiffness":400,"damping":26},"toggle":{"curve":"out","duration":150,"stiffness":400,"damping":26},"iconFamily":"phosphor","iconStroke":2,"iconWeight":"bold","iconSolid":false,"overrides":{"light":{"chart-1":"#3D9BFF","chart-2":"#3FC273","chart-3":"#FF5A1F","chart-4":"#FBC665","chart-5":"#E9E2D6","background":"#ffffff","foreground":"#0a0a0a","card":"#ffffff","card-foreground":"#0a0a0a","popover":"#ffffff","popover-foreground":"#0a0a0a","primary":"#171717","primary-foreground":"#fafafa","secondary":"#f5f5f5","secondary-foreground":"#171717","muted":"#f5f5f5","muted-foreground":"#737373","accent":"#f5f5f5","accent-foreground":"#171717","border":"#e5e5e5","input":"#e5e5e5","ring":"#a1a1a1"},"dark":{}},"parts":{}} -->

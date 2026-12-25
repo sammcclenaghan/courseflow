@@ -1,5 +1,5 @@
 /*
- * Courseflow, a Tint theme.
+ * Courseflow theme.
  * Import it right after Tailwind in your global stylesheet:
  *   @import "tailwindcss";
  *   @import "../gui/theme.css";   (path relative to that stylesheet)
@@ -148,9 +148,9 @@
 }
 
 /*
- * Tint theme contract.
- * Values live in :root / .dark (written by Tint). This block maps them to Tailwind
- * and defines the shared utilities every component uses. Ship it unchanged.
+ * Theme contract.
+ * Values live in :root / .dark. This block maps them to Tailwind
+ * and defines the shared utilities every component uses.
  */
 
 @custom-variant dark (&:is(.dark *));

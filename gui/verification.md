@@ -34,8 +34,3 @@ Expected: no hits outside `app/components/ui` internals that the theme generated
 - [ ] Hover, pressed and disabled states look intentional.
 - [ ] Narrow screen (375px): nothing overflows sideways.
 - [ ] Reduced motion (OS setting): nothing slides or bounces.
-
-## 4. Visual tuning
-
-Run the app in development and open the Tint editor (`<TintDevEditor />`, Alt+T). Use **Design** to
-adjust a selected element and **Copy changes** to get the exact classes to apply.

@@ -1,6 +1,6 @@
 import "./index.css";
 import { render } from "preact";
-import { App, PHONE } from "./app.tsx";
+import { App } from "./app.tsx";
 import { start } from "./store.ts";
 
 start();
@@ -14,8 +14,3 @@ addEventListener("scroll", () => {
 
 const app = document.getElementById("app");
 if (app) render(<App />, app);
-
-// The Tint theme editor (gui/): a design-time tool, in dev only and never in the build. Its floating button would sit
-// on the phone sheet; it's for wide screens.
-if (import.meta.env.DEV && !matchMedia(PHONE).matches)
-  import("../gui/tint-editor.js").then((m) => m.mount());
