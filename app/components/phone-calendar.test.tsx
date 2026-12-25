@@ -351,6 +351,31 @@ describe("the header", () => {
     expect(openRegister).toHaveBeenCalledOnce();
   });
 
+  it("marks the way to the CRNs only while the schedule has a conflict, and says so in its name", () => {
+    const { rerender, ...props } = show({ openRegister: vi.fn() });
+    const fine = screen.getByRole("button", { name: "CRNs to register" });
+    expect(fine.querySelector("[aria-hidden]:not(svg)")).toBeNull();
+
+    rerender(<PhoneCalendar {...props} conflict />);
+    expect(
+      screen.queryByRole("button", { name: "CRNs to register" }),
+    ).toBeNull();
+    const marked = screen.getByRole("button", {
+      name: "CRNs to register: the schedule has a conflict",
+    });
+    // The mark is for the eye; the name carries it for everyone else.
+    expect(marked.querySelector("[aria-hidden]:not(svg)")).toBeTruthy();
+    fireEvent.click(marked);
+    expect(props.openRegister).toHaveBeenCalledOnce();
+
+    rerender(<PhoneCalendar {...props} conflict={false} />);
+    expect(
+      screen
+        .getByRole("button", { name: "CRNs to register" })
+        .querySelector("[aria-hidden]:not(svg)"),
+    ).toBeNull();
+  });
+
   it("shows the search field and the course list it's given", () => {
     show({ searching: true });
     expect(
