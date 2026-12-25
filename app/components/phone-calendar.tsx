@@ -16,7 +16,9 @@ import { DAYS, termName } from "../format.ts";
 import { mondayOf, type Span } from "../weeks.ts";
 import { EventText, Landing } from "./event.tsx";
 import { RoundButton } from "./round-button.tsx";
+import { Mark } from "./status.tsx";
 import { Icon } from "./ui/icon.tsx";
+import { wrapTab } from "./wrap-tab.ts";
 
 /** A Family-style tray: floats just inside the screen's edges, rises from below, dismissed by tapping outside. */
 function PhoneTray({
@@ -36,22 +38,7 @@ function PhoneTray({
         <Dialog.Backdrop className="anim-fade fixed inset-0 z-50 bg-scrim" />
         <Dialog.Popup
           aria-label={label}
-          // Base UI keeps focus in the tray with focus guards, which on preact/compat turn focus back a moment late:
-          // a fast run of Tabs gets past them, into the page behind. So Tab wraps here, at the tray's ends, itself.
-          onKeyDown={(e) => {
-            if (e.key !== "Tab") return;
-            const stops = e.currentTarget.querySelectorAll<HTMLElement>(
-              "button:not(:disabled), [href], input:not(:disabled), [tabindex]:not([tabindex='-1'])",
-            );
-            const end = stops[e.shiftKey ? 0 : stops.length - 1];
-            if (
-              document.activeElement !== end &&
-              document.activeElement !== e.currentTarget
-            )
-              return;
-            e.preventDefault();
-            stops[e.shiftKey ? stops.length - 1 : 0]?.focus();
-          }}
+          onKeyDown={wrapTab}
           className="anim-tray fixed inset-x-[1rem] bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex flex-col gap-3 rounded-tray bg-card p-[1.5rem] text-card-foreground outline-none"
         >
           {children}
@@ -95,6 +82,8 @@ export type PhoneCalendarProps = {
   openSearch: () => void;
   /** Opens the CRN list; left out while the schedule is empty, and the button with it. */
   openRegister?: () => void;
+  /** The schedule has a conflict: the Register button wears the mark, and says so. */
+  conflict?: boolean;
   /** The header's search field has become the page. */
   searching: boolean;
   /** The course tray is up: leave room to scroll the evening past it. */
@@ -119,6 +108,7 @@ export function PhoneCalendar({
   adding,
   openSearch,
   openRegister,
+  conflict,
   searching,
   trayOpen,
   search,
@@ -210,11 +200,21 @@ export function PhoneCalendar({
             {openRegister && (
               <button
                 type="button"
-                aria-label="CRNs to register"
+                aria-label={
+                  conflict
+                    ? "CRNs to register: the schedule has a conflict"
+                    : "CRNs to register"
+                }
                 onClick={openRegister}
-                className="anim-pop-in interactive focus-ring -mr-1 flex size-[2.75rem] shrink-0 items-center justify-center rounded-pill"
+                className="anim-pop-in interactive focus-ring relative -mr-1 flex size-[2.75rem] shrink-0 items-center justify-center rounded-pill"
               >
                 <Icon name="list" className="size-[1.5rem]" />
+                {conflict && (
+                  <Mark
+                    variant="warning"
+                    className="anim-pop-in absolute top-1 right-0.5 ring-2 ring-background"
+                  />
+                )}
               </button>
             )}
             <button

@@ -3,7 +3,7 @@ import type { CSSProperties } from "preact";
 import { displayCode } from "../catalog/codes.ts";
 import { range } from "./format.ts";
 import { stack } from "./layout.ts";
-import type { Card } from "./schedule.ts";
+import type { Block, Card, Clash } from "./schedule.ts";
 
 export type WeekEvent = {
   key: string;
@@ -57,6 +57,13 @@ export const WEEKDAYS = [
 /** Calendar times are tight: "8:30–9:50 AM", "11:30 AM–12:50 PM". */
 export const span = (start: number, end: number) =>
   range(start, end).replace(" – ", "–");
+
+/**
+ * What a section in a conflict meets, for the words said beside its Conflict mark: "MATH 100 Tutorial T01, Monday
+ * 12:30–12:50 PM", after "Overlaps". The first time the two share; they may share more.
+ */
+export const overlapped = ({ clash, other }: { clash: Clash; other: Block }) =>
+  `${displayCode(other.code)} ${other.section.type} ${other.section.number}, ${["Sunday", ...WEEKDAYS, "Saturday"][clash.day]} ${span(clash.start, clash.end)}`;
 
 export type Place = CSSProperties & { top: string; height: string };
 

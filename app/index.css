@@ -151,6 +151,12 @@ body,
 /* Family's trays move on a spring: quick, then settled, near-critically damped, so no visible overshoot (measured from
    its videos: ~90% there at 145ms, at rest by 250ms). */
 :root {
+  --curve-sheet: cubic-bezier(
+    0.32,
+    0.72,
+    0,
+    1
+  ); /* a sheet's rise: fast off the mark, long to settle */
   --ease-spring: linear(
     0,
     0.025,
@@ -272,7 +278,7 @@ html {
 /* The phone sheet's height and the calendar above it move on the same curve. */
 @utility ease-sheet {
   transition-duration: calc(var(--dur-overlay) * 1.75);
-  transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  transition-timing-function: var(--curve-sheet);
 }
 
 /* Sections just put on the schedule land like a colour in Family's picker (family-color-picker.vercel.app; its timings, from
@@ -379,6 +385,54 @@ html {
   }
 }
 
+/* A sheet over the whole app (components/sheet.tsx). It rises on the sheet curve while the app behind steps back: a
+   little smaller, round-cornered, on black. Reduced motion: the app stays put, the sheet and its dim only fade. */
+#app {
+  overflow: clip;
+  transform-origin: 50% 0;
+  transition-property: scale, translate, border-radius;
+  transition-duration: calc(var(--dur-overlay) * 2);
+  transition-timing-function: var(--curve-sheet);
+}
+body:has([data-sheet]) {
+  background: var(--color-black);
+}
+@utility anim-sheet-dim {
+  transition: opacity calc(var(--dur-overlay) * 2) var(--curve-sheet);
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+  }
+}
+@utility anim-sheet {
+  transition:
+    translate calc(var(--dur-overlay) * 2) var(--curve-sheet),
+    opacity calc(var(--dur-overlay) * 2) ease;
+  @media (prefers-reduced-motion: no-preference) {
+    &[data-starting-style],
+    &[data-ending-style] {
+      translate: 0 100%;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:has([data-sheet]:not([data-ending-style])) #app {
+    scale: calc(0.94 + 0.06 * var(--sheet-away, 0));
+    translate: 0 calc(0.75rem * (1 - var(--sheet-away, 0)));
+    border-radius: var(--radius-xl);
+  }
+  /* While the sheet is dragged the app follows the finger, not the clock. */
+  [data-sheet-drag] #app {
+    transition: none;
+  }
+}
+
 /* A waitlisted section shakes when tapped: it can't be chosen. */
 @keyframes shake {
   0%,
@@ -397,6 +451,31 @@ html {
   80% {
     translate: 2px;
   }
+}
+/* Register's status pill refusing a press on Copy: the same shake, wider and a beat longer, since it's the only answer. */
+@keyframes refuse {
+  0%,
+  100% {
+    translate: 0;
+  }
+  15% {
+    translate: -10px;
+  }
+  35% {
+    translate: 9px;
+  }
+  55% {
+    translate: -6px;
+  }
+  75% {
+    translate: 4px;
+  }
+  90% {
+    translate: -2px;
+  }
+}
+@utility anim-refuse {
+  animation: refuse calc(var(--dur-overlay) * 2.8) ease-out;
 }
 @utility anim-shake {
   animation: shake calc(var(--dur-overlay) * 1.9) ease-out;

@@ -18,6 +18,7 @@ import {
 import type { SectionSeats } from "../seats.ts";
 import type { Span } from "../weeks.ts";
 import { RoundButton } from "./round-button.tsx";
+import { Conflict } from "./status.tsx";
 import { Badge } from "./ui/badge.tsx";
 import { Button } from "./ui/button.tsx";
 import { Icon } from "./ui/icon.tsx";
@@ -99,6 +100,7 @@ export function Tray({
   added,
   setView,
   setHover,
+  overlap,
   choose,
   back,
   pick,
@@ -119,6 +121,8 @@ export function Tray({
   added: boolean;
   setView: (v: View) => void;
   setHover: (s: Section | null) => void;
+  /** What choosing a section would overlap, in words: the row is marked Conflict and says them. Undefined when it fits. */
+  overlap: (s: Section) => string | undefined;
   choose: () => void;
   back: () => void;
   pick: (s: Section) => void;
@@ -261,7 +265,7 @@ export function Tray({
       <div
         className={cn(
           "flex flex-col gap-6",
-          phone ? "pb-[1.5rem]" : "pb-5 pt-3",
+          phone ? "pb-[1.5rem]" : "pt-3 pb-12", // wide: clear of the fade over the Register bar
         )}
       >
         <div className="flex flex-col gap-1">
@@ -341,7 +345,7 @@ export function Tray({
       );
     body = (
       <div
-        className="flex flex-col gap-[0.75rem] pb-5"
+        className={cn("flex flex-col gap-[0.75rem]", phone ? "pb-5" : "pb-12")}
         onPointerLeave={() => !phone && setHover(null)}
       >
         {/* Phone, a section just tapped: the tray keeps only that row, so the week shows behind it. Tapping the row brings the list back. */}
@@ -349,10 +353,12 @@ export function Tray({
           .filter((s) => !shrunk || s.crn === chosen?.crn)
           .map((s) => {
             const picked = (phone ? chosen : current)?.crn === s.crn;
+            const overlaps = overlap(s);
             return (
               <button
                 type="button"
                 key={s.crn}
+                aria-description={overlaps}
                 onClick={() => {
                   if (shrunk) setPeek(null);
                   else if (phone) {
@@ -377,7 +383,11 @@ export function Tray({
                     <span className="text-base leading-6 font-strong">
                       {s.number}
                     </span>
-                    <Seats seats={seats?.sections[s.crn]} />
+                    {/* A time that would be double-booked says so, where the seats do. */}
+                    <span className="flex items-center gap-2">
+                      {overlaps && <Conflict />}
+                      <Seats seats={seats?.sections[s.crn]} />
+                    </span>
                   </span>
                   <When section={s} span={span} />
                 </span>

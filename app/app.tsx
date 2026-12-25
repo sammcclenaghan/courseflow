@@ -12,22 +12,26 @@ import { CourseList } from "./components/course-list.tsx";
 import { EmptyWeek } from "./components/empty-week.tsx";
 import { PhoneCalendar } from "./components/phone-calendar.tsx";
 import { Register } from "./components/register.tsx";
+import { RegisterBar } from "./components/register-bar.tsx";
+import { Sheet } from "./components/sheet.tsx";
 import { Tray } from "./components/tray.tsx";
 import { Button } from "./components/ui/button.tsx";
 import { today } from "./dates.ts";
-import { event, type WeekEvent } from "./events.ts";
+import { event, overlapped, type WeekEvent } from "./events.ts";
 import { aType } from "./format.ts";
 import type { View } from "./plan.ts";
 import {
   blocks,
   choices,
   choose,
+  clashesWith,
   type Entry,
   hours as hoursOf,
   missingTypes,
   nextStep,
   options,
   picked,
+  put,
   settle,
   week as weekOf,
 } from "./schedule.ts";
@@ -45,6 +49,7 @@ import {
   retry,
   saved,
   termBlocks,
+  termConflicts,
   termSections,
   term as termSignal,
   termSpan,
@@ -169,6 +174,8 @@ export function App() {
     termSignal.value = t;
   };
   const [view, setViewOnly] = useState<View>({ page: "list" });
+  // Register is open: a sheet over the whole app (sheet.tsx), not a page of the flow.
+  const [registering, setRegistering] = useState(false);
   const [hover, setHover] = useState<Section | null>(null); // the section under the pointer (on phone: the one tapped), previewed on the calendar
   // Any move through the flow drops the preview. In the same update, not an effect: a row that appears under a resting
   // pointer previews at once, and an effect would run after that and wipe it.
@@ -344,6 +351,20 @@ export function App() {
   const events: WeekEvent[] = [
     ...new Map(drawn.map((e) => [e.key, e])).values(),
   ];
+  /** What choosing a section in the picker would overlap, in words; undefined when it fits. All term, as UVic would refuse it. */
+  const overlap = (s: Section) => {
+    if (!sections || !picking) return;
+    // (the course as chosen so far counts, so a lab is tried against its own lecture)
+    const meets = clashesWith(
+      put(added, picking.entry),
+      sections,
+      picking.code,
+      s,
+    );
+    return meets.length
+      ? meets.map((m) => `Overlaps ${overlapped(m)}`).join(". ")
+      : undefined;
+  };
   // Just landed: numbered across the week, so each block's drops fly at their own angles.
   events
     .filter(
@@ -403,10 +424,12 @@ export function App() {
     leave({ page: "list" });
   };
   // Esc steps out of the flow from anywhere; ⌘K (or /) jumps to the search.
-  const keys = useRef({ close, find });
-  keys.current = { close, find };
+  const keys = useRef({ close, find, registering });
+  keys.current = { close, find, registering };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Register is over everything, with its own Esc: the flow behind it stays as it is.
+      if (keys.current.registering) return;
       if (e.key === "Escape" && !e.defaultPrevented) keys.current.close();
       else if (
         (e.key === "k" && (e.metaKey || e.ctrlKey)) ||
@@ -455,7 +478,7 @@ export function App() {
         ? ("ready" as const)
         : ("loading" as const),
     retry,
-    register: () => setView({ page: "register" }),
+    conflicts: termConflicts.value.courses,
     query,
     setQuery,
     phone,
@@ -474,22 +497,6 @@ export function App() {
       <div key="list" className="anim-swap flex min-h-0 flex-1 flex-col">
         <CourseList {...listProps} />
       </div>
-    ) : view.page === "register" ? (
-      <div key="register" className="anim-swap flex min-h-0 flex-1 flex-col">
-        <Register
-          term={term}
-          entries={added}
-          sections={sections}
-          span={span}
-          phone={phone}
-          close={() => close()}
-          open={(code) => setView({ page: "course", code })}
-          choose={(code) => {
-            const entry = added.find((a) => a.code === code);
-            if (entry) go(entry, undefined, true);
-          }}
-        />
-      </div>
     ) : (
       <Tray
         view={view}
@@ -500,6 +507,7 @@ export function App() {
         added={added.some((a) => a.code === view.code)}
         setView={(v) => (v.page === "list" ? close() : setView(v))}
         setHover={setHover}
+        overlap={overlap}
         choose={() => go(blank(view.code), undefined, false)}
         back={() => {
           if (view.page !== "pick") return;
@@ -543,6 +551,31 @@ export function App() {
         remove={() => remove(view.code)}
       />
     );
+  const sheet = (
+    <Sheet open={registering} onOpenChange={setRegistering} label="Register">
+      <Register
+        term={term}
+        entries={added}
+        sections={sections}
+        span={span}
+        phone={phone}
+        open={(code) => {
+          setRegistering(false);
+          setView({ page: "course", code });
+        }}
+        choose={(code) => {
+          const entry = added.find((a) => a.code === code);
+          setRegistering(false);
+          if (entry) go(entry, undefined, true);
+        }}
+        conflicts={termConflicts.value}
+        edit={(code, type) => {
+          setRegistering(false);
+          edit(code, type);
+        }}
+      />
+    </Sheet>
+  );
   // The first thing a new student sees: a week with nothing on it, which says how to start.
   const empty =
     listProps.status === "ready" && !added.length && view.page === "list";
@@ -573,6 +606,7 @@ export function App() {
     return (
       <div className="relative h-full overflow-hidden bg-background text-foreground">
         <Live />
+        {sheet}
         <PhoneCalendar
           term={term}
           terms={terms.value}
@@ -586,10 +620,9 @@ export function App() {
           setWeek={setWeek}
           hours={hours}
           events={events}
-          openRegister={
-            added.length ? () => setView({ page: "register" }) : undefined
-          }
+          openRegister={added.length ? () => setRegistering(true) : undefined}
           edit={edit}
+          conflict={termConflicts.value.count > 0}
           adding={adding}
           openSearch={() => searchInput.current?.focus()}
           searching={searching}
@@ -617,6 +650,7 @@ export function App() {
   return (
     <div className="flex h-full bg-background text-foreground">
       <Live />
+      {sheet}
       <aside
         ref={flowBox}
         tabIndex={-1}
@@ -655,6 +689,9 @@ export function App() {
           </span>
         </div>
         {flow}
+        {added.length > 0 && (
+          <RegisterBar added={added} register={() => setRegistering(true)} />
+        )}
       </aside>
       <div className="relative flex min-w-0 flex-1">
         <Calendar

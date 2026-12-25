@@ -7,7 +7,7 @@ import { find, offered, warmSearch } from "../courses.ts";
 import { loadCourse } from "../data.ts";
 import { termName } from "../format.ts";
 import type { Entry } from "../schedule.ts";
-import { Badge } from "./ui/badge.tsx";
+import { Conflict, OnSchedule } from "./status.tsx";
 import { Button } from "./ui/button.tsx";
 import { Icon } from "./ui/icon.tsx";
 import { Input } from "./ui/input.tsx";
@@ -47,21 +47,6 @@ function Hint() {
   );
 }
 
-/** Lochie's status pill: a filled check in a soft green pill, popping in when a course lands on the schedule. */
-function OnSchedule() {
-  return (
-    <Badge
-      variant="success"
-      className="anim-pop-in gap-1.5 py-0.5 pr-2.5 pl-1 text-base font-medium"
-    >
-      <span className="flex size-4 items-center justify-center rounded-pill bg-success text-background">
-        <Icon name="check" className="size-2.5!" />
-      </span>
-      On schedule
-    </Badge>
-  );
-}
-
 /** The loading list's rows: how wide each one's title is, in % of the row. */
 const SKELETON = [58, 72, 46, 64, 80, 52, 68];
 
@@ -75,7 +60,7 @@ export function CourseList({
   added,
   status,
   retry,
-  register,
+  conflicts,
   query,
   setQuery,
   phone,
@@ -95,8 +80,8 @@ export function CourseList({
   /** Whether the term's courses have arrived, are on their way, or didn't make it. */
   status: "ready" | "loading" | "failed";
   retry: () => void;
-  /** Opens the CRN list. */
-  register: () => void;
+  /** The courses with a conflict this term: marked so, in place of On schedule. */
+  conflicts: Set<string>;
   searching?: boolean;
   /** Phone: the field sits in the calendar's header, the list is the search page under it. */
   part?: "field" | "list";
@@ -209,7 +194,13 @@ export function CourseList({
 
   const list = (
     <ScrollArea className="flex-1">
-      <div className="flex flex-col px-2 pt-2 pb-4">
+      <div
+        className={cn(
+          "flex flex-col px-2 pt-2",
+          // Wide: the last course scrolls clear of the fade over the Register bar (register-bar.tsx).
+          !phone && added.length ? "pb-12" : "pb-4",
+        )}
+      >
         {shown.map(([k, name]) => (
           <button
             type="button"
@@ -223,7 +214,8 @@ export function CourseList({
               <span className="text-base leading-6 font-strong">
                 {displayCode(k)}
               </span>
-              {added.some((a) => a.code === k) && <OnSchedule />}
+              {added.some((a) => a.code === k) &&
+                (conflicts.has(k) ? <Conflict /> : <OnSchedule />)}
             </span>
             <span className="text-base leading-6">{name}</span>
           </button>
@@ -314,24 +306,6 @@ export function CourseList({
         {search}
       </div>
       {list}
-      {/* The way to the CRNs, once there's a schedule to register. */}
-      {added.length > 0 && (
-        <div className="anim-swap flex shrink-0 items-center justify-between gap-3 border-t-(length:--border-width) border-border py-3 pr-3.5 pl-5">
-          <span className="truncate text-base text-muted-foreground">
-            {added.length} {added.length === 1 ? "course" : "courses"} in{" "}
-            {termName(term)}
-          </span>
-          <Button
-            variant="secondary"
-            size="lg"
-            onClick={register}
-            className="rounded-pill font-strong"
-          >
-            <Icon name="list" />
-            CRNs
-          </Button>
-        </div>
-      )}
     </>
   );
 }

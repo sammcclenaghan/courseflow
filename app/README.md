@@ -12,24 +12,27 @@ layout (the calendar full screen, the course flow in a tray over it). How it loo
 | `index.css` | Tailwind, the theme, and the app's own utilities: `event` (a class's colours), `event-text`, the tray, swap, pop and landing animations. |
 | `app.tsx` | `App`: where the flow is (`View`), the week on show, the preview and the landing pop, over the store's term and schedules; the flow's rules (`go`, `commit`, `move`, `remove`, `edit`); where focus goes as the flow's pages change, Esc and ⌘K; `Live` (what screen readers hear, from `announce.ts`) and `Pill` (Undo, Try again, storage refused); laid out wide or phone. |
 | `components/calendar.tsx` | `Calendar`: the wide week, with the week header and the Weeks popover. Plain props (`CalendarProps`). |
-| `components/phone-calendar.tsx` | `PhoneCalendar`: the phone week, swiped between weeks, with the Weeks tray (term and week), the search page and the way to the CRNs. Plain props (`PhoneCalendarProps`). |
+| `components/phone-calendar.tsx` | `PhoneCalendar`: the phone week, swiped between weeks, with the Weeks tray (term and week), the search page and the way to the CRNs (marked while the schedule has a conflict). Plain props (`PhoneCalendarProps`). |
 | `components/event.tsx` | `EventText` (a class's code, section and time) and `Landing` (the splash when a section lands), shared by both calendars. |
-| `components/course-list.tsx` | `CourseList` (term select, search field, the term's courses a page at a time, loading and "Try again", the way to the CRNs; on a phone its `part`s are placed by the phone calendar). |
-| `components/tray.tsx` | `Tray`: the course page, then one page per section choice, with live seats; on a phone, the tray's morph between them. `When` (a section's times as lines). |
-| `components/register.tsx` | `Register`: the term's courses with every picked section's CRN to copy (all, or one), what a course still needs, and the sections that aren't on the week (online, no set time, weekend). |
+| `components/course-list.tsx` | `CourseList` (term select, search field, the term's courses a page at a time, loading and "Try again", each course on the schedule marked On schedule or Conflict; on a phone its `part`s are placed by the phone calendar). |
+| `components/tray.tsx` | `Tray`: the course page, then one page per section choice, with live seats; on a phone, the tray's morph between them. `When` (a section's times as lines). A section that would meet another is marked Conflict. |
+| `components/register.tsx` | `Register`: the term's courses with every picked section's CRN to copy (all, or one), what a course still needs, and the sections that aren't on the week (online, no set time, weekend). The gate: with a conflict or a section still to choose, Copy refuses and says why. Shown in a `Sheet`. |
+| `components/sheet.tsx` | `Sheet`: a dialog that rises over the whole app while the app steps back; on a phone its handle drags it away. |
+| `components/register-bar.tsx` | `RegisterBar`: the wide sidebar's way to Register, with a decorative fan of cards in the schedule's colours. |
+| `components/status.tsx` | The status pills, `OnSchedule` and `Conflict`, and their round `Mark`. |
 | `components/empty-week.tsx` | `EmptyWeek`: what a term with no courses says over the calendar, with the way to the search. |
 | `components/round-button.tsx` | The round back / close button. |
 | `components/ui/` | The theme's primitives, on Base UI: `badge`, `button`, `icon`, `input`, `popover`, `scroll-area`, `select`, `tooltip`. |
 | `courses.ts` | The catalogue for the UI: `offered` (the term's courses), `find(query)` (through `search.ts`), `title`, `warmSearch`, and the hooks `useCourse` (description) and `useSeats`. |
-| `plan.ts` | `View` and `Open`: the list, a course, a section choice (a draft `Entry` and the type being chosen), the CRN list. |
+| `plan.ts` | `View` and `Open`: the list, a course, a section choice (a draft `Entry` and the type being chosen). |
 | `events.ts` | The calendars' `WeekEvent`: `event()` (from a `Card` of `schedule.ts`), `place()` (where each sits in its day, on the hours given), `hourRows`. |
 | `layout.ts` | Pure and tested: `lanes` and `stack` (how classes at the same time share a day). |
 | `tones.ts` | `TONES` (course colours, by an entry's `color`) and `PREVIEW`. |
 | `cn.ts` | `cn()`: clsx + tailwind-merge, taught the theme's scales. |
-| `store.ts` | Signals: `term`, `terms`, `picks` (per term), `sections`, `index`; computed `entries`, `termSections`, `termSpan` (the term's real dates and weeks), `termBlocks`, `termClashes`; `place(entry, to?, from?)` (add, change, or move between terms), `drop(code)`, `setEntries()`; `offered(code)` with `loadEveryTerm()`, `loadTerm(code)`; `undoable()` and `notice` (the undo on offer); `failed`/`retry()`; `saved` (storage works). Saved in localStorage under `courseflow:v1` (the shape the first site saved, so old plans open), kept in step across tabs. |
+| `store.ts` | Signals: `term`, `terms`, `picks` (per term), `sections`, `index`; computed `entries`, `termSections`, `termSpan` (the term's real dates and weeks), `termBlocks`, `termClashes`, `termConflicts` (what every Conflict mark and Register's gate read); `place(entry, to?, from?)` (add, change, or move between terms), `drop(code)`, `setEntries()`; `offered(code)` with `loadEveryTerm()`, `loadTerm(code)`; `undoable()` and `notice` (the undo on offer); `failed`/`retry()`; `saved` (storage works). Saved in localStorage under `courseflow:v1` (the shape the first site saved, so old plans open), kept in step across tabs. |
 | `data.ts` | Lazy, cached fetches of `public/data`: `loadTerms`, `loadIndex`, `loadSearch`, `loadSections(term)`, `loadCourse(code)` / `peekCourse`, `loadExplore` (no screen uses it yet). |
 | `seats.ts` | `loadSeats(term, course)`: live seats from the worker, or "unknown" (always, in local dev). |
-| `schedule.ts` | Every scheduling rule, pure and tested. Choosing: `steps`, `options` (the sections that go with the picks, link groups respected), `choices` (the real choices), `nextStep`, `choose`/`withChoice`, `settle` (fills in what's no choice), `missingTypes`, `picked`. The schedule: `put`, `remove`, `freeColor`. Drawing: `blocks` (all term), `week(blocks, monday)` (what meets in one real week), `hours`, `onWeek`. Clashes (exact minutes and real dates; no screen shows them yet): `clashes`, `clashesOf`, `wouldClash`, `fits`, `easiest`, `rows`. `registration` (the CRN list). |
+| `schedule.ts` | Every scheduling rule, pure and tested. Choosing: `steps`, `options` (the sections that go with the picks, link groups respected), `choices` (the real choices), `nextStep`, `choose`/`withChoice`, `settle` (fills in what's no choice), `missingTypes`, `picked`. The schedule: `put`, `remove`, `freeColor`. Drawing: `blocks` (all term), `week(blocks, monday)` (what meets in one real week), `hours`, `onWeek`. Clashes (exact minutes and real dates): `clashes`, `clashesOf`, `conflicts` (the count and the marks, from one answer), `wouldClash`, `clashesWith` (what a section in the picker would meet), `fits`, `easiest`, `rows`. `registration` (the CRN list). |
 | `weeks.ts` | A term's teaching weeks from its own sections, pure and tested: `span(sections)`, `mondayOf`, `startWeek`. |
 | `search.ts` | Course search, pure and tested: `engine(index, extra?)`, `search(engine, query, offered)`. |
 | `format.ts` | `termName`, `DAYS`, `column`, `days` ("Mon & Thu"), `clock` ("2:30"), `range` ("2:30 – 3:20 PM"), `weekLabel`, `join`, `aType`, `when` (a section's meetings as lines, with dates for one-time and part-term ones), `NO_TIME`/`noTime`. |
@@ -84,7 +87,9 @@ and otherwise on the first week that starts on a day of classes (`startWeek`), s
   as "Needs a lab", and a course with no sections this term as not offered.
 - **Seats** come from `seats.ts` by term and course; "unknown" draws nothing. A waitlist shows first; a section with
   one can still be chosen.
-- **Clashes** aren't shown: classes at the same time lie side by side. `termClashes` has them, exact to the minute
-  and the date, for the feature that will.
+- **Conflicts** aren't drawn on the week: classes at the same time lie side by side. A conflict is a pair of
+  sections that ever meet at once (`conflicts()` in `schedule.ts`, exact to the minute and the date). Both sections
+  say Conflict in the picker and in Register, their courses say it in the list, and Register won't copy the CRNs
+  until there are none.
 - Not known from the data: reading break and holidays (a class still shows in those weeks), and meetings outside
   the term's weeks (a handful of practicums; `when()` gives their dates).
