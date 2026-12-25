@@ -37,23 +37,13 @@ async function fetchSections(term: string) {
       { headers },
     );
   const { totalCount, data } = await search(0);
-  const rows: { courseReferenceNumber: string }[] = data;
+  const rows: unknown[] = data;
   for (let offset = 500; offset < totalCount; offset += 500)
     rows.push(...(await search(offset)).data);
 
-  // Section notes are only in each section's description.
-  const descriptions: Record<string, string> = {};
-  for (const [i, { courseReferenceNumber }] of rows.entries()) {
-    const response = await post(
-      `${SECTIONS_API}/searchResults/getCourseDescription`,
-      headers,
-      { term, courseReferenceNumber },
-    );
-    descriptions[courseReferenceNumber] = await response.text();
-    progress(i + 1, rows.length);
-  }
-
-  save(`sections-${term}.json`, { fetchedAt, totalCount, rows, descriptions });
+  // Section notes (getCourseDescription, one request per section) aren't
+  // fetched: nothing reads them, and they made a run take most of an hour.
+  save(`sections-${term}.json`, { fetchedAt, totalCount, rows });
   console.log(`${term}: ${rows.length} of ${totalCount} sections`);
 }
 
