@@ -1,6 +1,7 @@
 import "./index.css";
 import { render } from "preact";
 import { App } from "./app.tsx";
+import { warmSearch } from "./courses.ts";
 import { start } from "./store.ts";
 
 start();
@@ -14,3 +15,10 @@ addEventListener("scroll", () => {
 
 const app = document.getElementById("app");
 if (app) render(<App />, app);
+
+// Searching is what the app is for, so what it needs beyond the first screen (courses.ts) is fetched and indexed once
+// the page is idle: left to the search field's first focus, that work lands on the search page opening (an 88ms
+// stall on a mid-range phone). Safari has no idle callback; two seconds is past the first load there.
+const idle =
+  window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 2000));
+idle(() => warmSearch());
