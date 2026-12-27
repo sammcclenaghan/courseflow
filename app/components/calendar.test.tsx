@@ -20,7 +20,7 @@ function show(over: Partial<CalendarProps> = {}) {
     setWeek: vi.fn(),
     hours: [480, 1200] as [number, number],
     events: [],
-    edit: vi.fn(),
+    open: vi.fn(),
     adding: false,
     today: "2026-09-15",
     ...over,
@@ -102,7 +102,7 @@ describe("the week", () => {
     expect(screen.getByRole("heading").textContent).toBe("");
     expect(screen.getByText("Mon").parentElement?.textContent).toBe("Mon");
     expect(classes()).toEqual([]);
-    for (const name of ["Today", "Previous week", "Next week", "Weeks"]) {
+    for (const name of ["Previous week", "Next week", "Weeks"]) {
       expect(button(name).disabled).toBe(true);
       fireEvent.click(button(name));
     }
@@ -171,29 +171,17 @@ describe("going to another week", () => {
     expect(setWeek).not.toHaveBeenCalled();
   });
 
-  it("goes to today's week during the term", () => {
-    const { setWeek } = show({ week: 9, today: "2026-10-01" });
-    fireEvent.click(button("Today"));
-    expect(setWeek).toHaveBeenCalledWith(3);
-  });
-
-  it("goes to the first whole week when today is outside the term", () => {
-    const { setWeek } = show({ week: 9, today: "2026-07-01" });
-    fireEvent.click(button("Today"));
-    expect(setWeek).toHaveBeenCalledWith(1);
-  });
-
   it("picks any week of the term from Weeks, which then closes", async () => {
     const { setWeek } = show();
     fireEvent.click(button("Weeks"));
     const weeks = within(await screen.findByRole("dialog", { name: "Weeks" }));
     expect(weeks.getAllByRole("button")).toHaveLength(14);
-    expect(weeks.getAllByRole("button")[0].textContent).toBe("Week 1Sep 7");
-    expect(weeks.getAllByRole("button")[13].textContent).toBe("Week 14Dec 7");
+    expect(weeks.getAllByRole("button")[0].textContent).toBe("Week 1");
+    expect(weeks.getAllByRole("button")[13].textContent).toBe("Week 14");
     // The week on show is the current one.
     expect(
       weeks.getAllByRole("button", { current: true }).map((b) => b.textContent),
-    ).toEqual(["Week 2Sep 14"]);
+    ).toEqual(["Week 2"]);
     fireEvent.click(weeks.getByRole("button", { name: /^Week 6/ }));
     expect(setWeek).toHaveBeenCalledWith(5);
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -201,7 +189,7 @@ describe("going to another week", () => {
 });
 
 describe("pressing a class", () => {
-  it("changes that course's section of that type", () => {
+  it("opens that course's page, with the type pressed", () => {
     const lab = cls({
       day: 1,
       course: "ED-D101",
@@ -209,39 +197,42 @@ describe("pressing a class", () => {
       type: "Lab",
       section: "B02",
     });
-    const { edit } = show({ events: [cls(), lab] });
+    const { open } = show({ events: [cls(), lab] });
     fireEvent.click(classNamed("ED-D 101 Lab B02, Tuesday 10:00–11:20 AM"));
-    expect(edit).toHaveBeenLastCalledWith("ED-D101", "Lab");
+    expect(open).toHaveBeenLastCalledWith("ED-D101", "Lab");
     fireEvent.click(classNamed("CSC 110 Lecture A01, Monday 10:00–11:20 AM"));
-    expect(edit).toHaveBeenLastCalledWith("CSC110", "Lecture");
-    expect(edit).toHaveBeenCalledTimes(2);
+    expect(open).toHaveBeenLastCalledWith("CSC110", "Lecture");
+    expect(open).toHaveBeenCalledTimes(2);
   });
 
   it("does nothing while a course is being added", () => {
-    const { edit } = show({ events: [cls()], adding: true });
+    const { open } = show({ events: [cls()], adding: true });
     const lecture = classNamed("CSC 110 Lecture A01, Monday 10:00–11:20 AM");
     expect(live(lecture)).toBe(false);
     fireEvent.click(lecture);
-    expect(edit).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
   });
 
   it("does nothing on a section that's only a preview, beside one that's on the schedule", () => {
     const preview = cls({ day: 1, section: "A02", preview: true });
-    const { edit } = show({ events: [cls(), preview] });
+    const { open } = show({ events: [cls(), preview] });
     const placed = classNamed("CSC 110 Lecture A01, Monday 10:00–11:20 AM");
     const previewed = classNamed("CSC 110 Lecture A02, Tuesday 10:00–11:20 AM");
     expect(live(placed)).toBe(true);
     expect(live(previewed)).toBe(false);
     expect(previewed.getAttribute("aria-disabled")).toBe("true");
+    expect(placed.className).toContain("anim-swap");
+    expect(placed.className).not.toContain("transition-[left,width");
+    expect(previewed.className).not.toContain("anim-swap");
     fireEvent.click(previewed);
-    expect(edit).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
   });
 
   it("is one button for a class that has just landed, splash and all", () => {
-    const { edit } = show({ events: [cls({ pop: 0 })] });
+    const { open } = show({ events: [cls({ pop: 0 })] });
     expect(classes()).toEqual(["CSC 110 Lecture A01, Monday 10:00–11:20 AM"]);
     fireEvent.click(classNamed(classes()[0]));
-    expect(edit).toHaveBeenCalledWith("CSC110", "Lecture");
+    expect(open).toHaveBeenCalledWith("CSC110", "Lecture");
   });
 });
 
@@ -276,12 +267,12 @@ describe("classes at the same time", () => {
   });
 
   it("can each be reached and pressed", () => {
-    const { edit } = show({ events: clash });
+    const { open } = show({ events: clash });
     for (const name of names) {
       expect(live(classNamed(name))).toBe(true);
       fireEvent.click(classNamed(name));
     }
-    expect(vi.mocked(edit).mock.calls).toEqual([
+    expect(vi.mocked(open).mock.calls).toEqual([
       ["CSC110", "Lecture"],
       ["MATH100", "Lecture"],
       ["PHYS110", "Lab"],

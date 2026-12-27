@@ -37,7 +37,7 @@ function weekProps(week: number) {
     events: weekOf(all, mondayOf(span, week)).map((card) =>
       event(card, TONES[card.block.color], false),
     ),
-    edit: vi.fn(),
+    open: vi.fn(),
     adding: false,
     today: "2026-09-15",
   };

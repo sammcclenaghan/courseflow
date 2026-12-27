@@ -20,33 +20,6 @@ import {
   SelectValue,
 } from "./ui/select.tsx";
 
-/**
- * The empty search box cycles through real courses as hints, like A12. Its clock is its own, so a tick redraws these
- * few words and not the app around them.
- */
-function Hint() {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setTick((n) => n + 1), 3000);
-    return () => clearInterval(t);
-  }, []);
-  const courses = offered.value;
-  const hint =
-    tick === 0 || !courses.length
-      ? "Find a course"
-      : tick % 2
-        ? courses[(tick * 11) % courses.length][1]
-        : displayCode(courses[(tick * 7) % courses.length][0]);
-  return (
-    <span
-      key={hint}
-      className="anim-swap pointer-events-none absolute inset-y-0 right-10 left-10 flex items-center text-base text-muted-foreground"
-    >
-      <span className="truncate">{hint}</span>
-    </span>
-  );
-}
-
 /** The loading list's rows: how wide each one's title is, in % of the row. */
 const SKELETON = [58, 72, 46, 64, 80, 52, 68];
 
@@ -154,6 +127,7 @@ export function CourseList({
         ref={input}
         type="search"
         aria-label="Find a course"
+        placeholder="Find a course"
         value={query}
         disabled={!courses.length}
         enterKeyHint="go"
@@ -177,7 +151,6 @@ export function CourseList({
           searching && "border-input! bg-background!", // phone: the search page's field stays lit while the keyboard is down
         )}
       />
-      {!query && <Hint />}
       {query && (
         <button
           type="button"
@@ -194,13 +167,7 @@ export function CourseList({
 
   const list = (
     <ScrollArea className="flex-1">
-      <div
-        className={cn(
-          "flex flex-col px-2 pt-2",
-          // Wide: the last course scrolls clear of the fade over the Register bar (register-bar.tsx).
-          !phone && added.length ? "pb-12" : "pb-4",
-        )}
-      >
+      <div className="flex flex-col px-2 pt-2 pb-4">
         {shown.map(([k, name]) => (
           <button
             type="button"

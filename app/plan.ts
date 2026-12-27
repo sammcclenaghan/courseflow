@@ -3,7 +3,8 @@ import type { Entry } from "./schedule.ts";
 
 export type View =
   | { page: "list" }
-  | { page: "course"; code: string }
+  // type: the class's section type pressed on the week, so the page can offer to change that one.
+  | { page: "course"; code: string; type?: string }
   // Choosing a section of `type` into `entry`, which isn't on the schedule until it's complete.
   // editing: changing one section of a course that's on the schedule. from: the term a course is being moved out of.
   | {

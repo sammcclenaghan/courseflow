@@ -9,11 +9,7 @@ import { announce, type Moment } from "./announce.ts";
 import { cn } from "./cn.ts";
 import { Calendar } from "./components/calendar.tsx";
 import { CourseList } from "./components/course-list.tsx";
-import { EmptyWeek } from "./components/empty-week.tsx";
 import { PhoneCalendar } from "./components/phone-calendar.tsx";
-import { Register } from "./components/register.tsx";
-import { RegisterBar } from "./components/register-bar.tsx";
-import { Sheet } from "./components/sheet.tsx";
 import { Tray } from "./components/tray.tsx";
 import { Button } from "./components/ui/button.tsx";
 import { today } from "./dates.ts";
@@ -29,7 +25,6 @@ import {
   hours as hoursOf,
   missingTypes,
   nextStep,
-  options,
   picked,
   put,
   settle,
@@ -41,9 +36,6 @@ import {
   entries,
   failed,
   index,
-  loadEveryTerm,
-  notice,
-  offered,
   picks,
   place,
   retry,
@@ -54,12 +46,11 @@ import {
   term as termSignal,
   termSpan,
   terms,
-  type Undo,
 } from "./store.ts";
 import { PREVIEW, TONES } from "./tones.ts";
 import { mondayOf, startWeek } from "./weeks.ts";
 
-/** Below 640px wide the app is the phone layout: the calendar full screen, with the course flow in a sheet over it. */
+/** Below 640px wide the app is the phone layout: the calendar full screen, with the course flow in a tray over it. */
 export const PHONE = "(max-width: 639px)";
 const usePhone = () =>
   useSyncExternalStore(
@@ -71,7 +62,6 @@ const usePhone = () =>
     () => matchMedia(PHONE).matches,
   );
 
-const clamp = (w: number) => Math.min(520, Math.max(260, Math.round(w)));
 const tone = (a: Entry) => TONES[a.color % TONES.length];
 /** A course with nothing chosen yet (it gets its colour when it lands on the schedule). */
 const blank = (code: string): Entry => ({ code, crns: [], color: 0 });
@@ -112,30 +102,22 @@ function Live() {
   );
 }
 
-/** How long an undo stays on offer. */
-const UNDO_MS = 5000;
-
-/** A word from the app at the bottom of the screen, with the one thing to do about it: Undo, Try again. */
+/** A word from the app at the bottom of the screen, with the one thing to do about it: Try again, OK. */
 function Pill({
   text,
   action,
   onAction,
-  life,
 }: {
   text: string;
   action: string;
   onAction: () => void;
-  /** It goes by itself after this many ms, so it fades out as they end. */
-  life?: number;
 }) {
   return (
     <div
       key={text}
       role="status"
-      style={life ? { "--life": `${life}ms` } : undefined}
       className={cn(
-        life ? "anim-pill-timed" : "anim-pop-in",
-        "fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-pill bg-primary py-1.5 pr-1.5 pl-4 text-primary-foreground shadow-ui-lg",
+        "anim-pop-in fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-pill bg-primary py-1.5 pr-1.5 pl-4 text-primary-foreground shadow-ui-lg",
       )}
     >
       <span className="truncate">{text}</span>
@@ -174,13 +156,11 @@ export function App() {
     termSignal.value = t;
   };
   const [view, setViewOnly] = useState<View>({ page: "list" });
-  // Register is open: a sheet over the whole app (sheet.tsx), not a page of the flow.
-  const [registering, setRegistering] = useState(false);
   const [hover, setHover] = useState<Section | null>(null); // the section under the pointer (on phone: the one tapped), previewed on the calendar
   // Any move through the flow drops the preview. In the same update, not an effect: a row that appears under a resting
   // pointer previews at once, and an effect would run after that and wipe it.
   const setView = (v: View) => {
-    // What opened the flow (a class on the week, the CRNs button) gets the focus back when it closes.
+    // What opened the flow (a class on the week) gets the focus back when it closes.
     const held = document.activeElement;
     if (view.page === "list" && v.page !== "list" && held !== document.body)
       opener.current = held;
@@ -217,30 +197,8 @@ export function App() {
   }, [at]);
   const [query, setQuery] = useState(""); // kept here so it survives a trip to a course and back
   const searchInput = useRef<HTMLInputElement>(null);
-  // The undo on offer (a course removed or moved), for a few seconds.
-  const latest = notice.value;
-  const [expired, setExpired] = useState<Undo | null>(null);
-  useEffect(() => {
-    if (!latest) return;
-    const t = setTimeout(() => setExpired(latest), UNDO_MS);
-    return () => clearTimeout(t);
-  }, [latest]);
-  const undo = latest !== expired ? latest : null;
   const [toldUnsaved, setToldUnsaved] = useState(false);
   const [searching, setSearching] = useState(false); // phone: the header's search field has become the page
-  const [width, setWidth] = useState(() => {
-    try {
-      return Number(localStorage.getItem("sidebar-width")) || 357;
-    } catch {
-      return 357; // storage refused: the schedule's own pill says so
-    }
-  });
-  const [dragging, setDragging] = useState(false);
-  useEffect(() => {
-    try {
-      localStorage.setItem("sidebar-width", String(width));
-    } catch {}
-  }, [width]);
   // The sections just put on the schedule pop from grey into their colour, once.
   const [pop, setPop] = useState<{ code: string; sections: string[] } | null>(
     null,
@@ -250,15 +208,9 @@ export function App() {
     const t = setTimeout(() => setPop(null), 1500);
     return () => clearTimeout(t);
   }, [pop]);
-  // A course's page says which other terms it could move to: that takes their sections.
-  const onCourse = view.page === "course";
-  useEffect(() => {
-    if (onCourse) loadEveryTerm();
-  }, [onCourse]);
-
   /**
    * Put a course on term `to`'s schedule with its chosen sections, and show its page (now with Change sections and
-   * Remove). Moving (`from` another term) takes it off that term, keeps its colour if it's free, and offers an undo.
+   * Remove). Moving (`from` another term) takes it off that term and keeps its colour if it's free.
    */
   function commit(entry: Entry, from?: string, to = term) {
     const had = picks.value[to]?.find((e) => e.code === entry.code);
@@ -301,25 +253,6 @@ export function App() {
     if (view.page === "pick" && view.from) setTerm(view.from);
     setView(v);
   };
-  /** Move the open course to another term: the term switches, and its sections are chosen there (they differ by term). */
-  const move = (to: string) => {
-    if (view.page !== "course") return;
-    const from = term;
-    const code = view.code;
-    const start = () => {
-      setTerm(to);
-      go(blank(code), undefined, false, from, to);
-    };
-    // Phone, nothing to choose: the tray drops first, then the term switches and the course lands (with its pop).
-    const list = sectionsOf(code, to);
-    if (phone && !nextStep(settle(blank(code), list), list))
-      close(() => {
-        start();
-        setView({ page: "list" });
-      });
-    else start();
-  };
-
   const picking = view.page === "pick" ? view : null;
   const monday = span && mondayOf(span, week);
   /** A course's classes in the week on show. */
@@ -424,12 +357,10 @@ export function App() {
     leave({ page: "list" });
   };
   // Esc steps out of the flow from anywhere; ⌘K (or /) jumps to the search.
-  const keys = useRef({ close, find, registering });
-  keys.current = { close, find, registering };
+  const keys = useRef({ close, find });
+  keys.current = { close, find };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // Register is over everything, with its own Esc: the flow behind it stays as it is.
-      if (keys.current.registering) return;
       if (e.key === "Escape" && !e.defaultPrevented) keys.current.close();
       else if (
         (e.key === "k" && (e.metaKey || e.ctrlKey)) ||
@@ -448,24 +379,27 @@ export function App() {
       drop(code);
       setView({ page: "list" });
     });
-  /** Tapping a class changes its section, when there's another to choose; otherwise it opens the course. */
-  const edit = (code: string, type: string) => {
-    const entry = added.find((a) => a.code === code);
-    if (!entry || !sections) return;
-    const list = sectionsOf(code);
-    // Straight into that course's picker for the step; choosing a section saves it.
-    if (options(list, type, picked(entry, sections)).length > 1)
-      setView({ page: "pick", code, type, entry, editing: true });
-    else setView({ page: "course", code });
-  };
   const adding = !!picking && !picking.editing;
-  const open = (code: string) => {
+  const open = (code: string, type?: string) => {
+    // A course opened from the list with a conflict leads with changing the section that's in it.
+    const scheduled = added.find((a) => a.code === code);
+    const conflict =
+      scheduled && sections
+        ? picked(scheduled, sections).find((s) =>
+            termConflicts.value.of.has(s.crn),
+          )?.type
+        : undefined;
+    const change = type ?? conflict;
     // Opened from the keyboard (Enter in the search field): closing the course goes back to typing.
     if (!phone && document.activeElement === searchInput.current)
       opener.current = "search";
     searchInput.current?.blur();
     setSearching(false);
-    leave({ page: "course", code });
+    leave(
+      change
+        ? { page: "course", code, type: change }
+        : { page: "course", code },
+    );
   };
   const listProps = {
     term,
@@ -504,11 +438,22 @@ export function App() {
         span={span}
         phone={phone}
         selected={hover}
-        added={added.some((a) => a.code === view.code)}
+        scheduled={added.find((a) => a.code === view.code)}
         setView={(v) => (v.page === "list" ? close() : setView(v))}
         setHover={setHover}
         overlap={overlap}
-        choose={() => go(blank(view.code), undefined, false)}
+        choose={(type) => {
+          const scheduled = added.find((a) => a.code === view.code);
+          if (scheduled && type)
+            setView({
+              page: "pick",
+              code: view.code,
+              type,
+              entry: scheduled,
+              editing: true,
+            });
+          else go(blank(view.code), undefined, false);
+        }}
         back={() => {
           if (view.page !== "pick") return;
           // Back to the nearest earlier step with a real choice, else the course page (a move that's backed out of goes home).
@@ -538,61 +483,16 @@ export function App() {
           go(entry, view.type, view.editing, view.from);
         }}
         term={term}
-        moveTo={
-          added.some((a) => a.code === view.code)
-            ? offered(view.code).filter(
-                (t) =>
-                  t !== term &&
-                  !picks.value[t]?.some((a) => a.code === view.code),
-              )
-            : []
-        }
-        move={move}
         remove={() => remove(view.code)}
       />
     );
-  const sheet = (
-    <Sheet open={registering} onOpenChange={setRegistering} label="Register">
-      <Register
-        term={term}
-        entries={added}
-        sections={sections}
-        span={span}
-        phone={phone}
-        open={(code) => {
-          setRegistering(false);
-          setView({ page: "course", code });
-        }}
-        choose={(code) => {
-          const entry = added.find((a) => a.code === code);
-          setRegistering(false);
-          if (entry) go(entry, undefined, true);
-        }}
-        conflicts={termConflicts.value}
-        edit={(code, type) => {
-          setRegistering(false);
-          edit(code, type);
-        }}
-      />
-    </Sheet>
-  );
-  // The first thing a new student sees: a week with nothing on it, which says how to start.
-  const empty =
-    listProps.status === "ready" && !added.length && view.page === "list";
-  // One word from the app at a time: what went wrong first, then what can be taken back.
+  // One word from the app at a time: what went wrong.
   const pill =
     failed.value && phone ? (
       <Pill
         text="The courses didn't load"
         action="Try again"
         onAction={retry}
-      />
-    ) : undo ? (
-      <Pill
-        text={undo.text}
-        action="Undo"
-        onAction={undo.undo}
-        life={UNDO_MS}
       />
     ) : !saved.value && !toldUnsaved ? (
       <Pill
@@ -606,7 +506,6 @@ export function App() {
     return (
       <div className="relative h-full overflow-hidden bg-background text-foreground">
         <Live />
-        {sheet}
         <PhoneCalendar
           term={term}
           terms={terms.value}
@@ -620,9 +519,7 @@ export function App() {
           setWeek={setWeek}
           hours={hours}
           events={events}
-          openRegister={added.length ? () => setRegistering(true) : undefined}
-          edit={edit}
-          conflict={termConflicts.value.count > 0}
+          open={open}
           adding={adding}
           openSearch={() => searchInput.current?.focus()}
           searching={searching}
@@ -641,7 +538,6 @@ export function App() {
             {flow}
           </section>
         )}
-        {empty && <EmptyWeek term={term} phone away={searching} find={find} />}
         {view.page === "list" && pill}
       </div>
     );
@@ -650,48 +546,14 @@ export function App() {
   return (
     <div className="flex h-full bg-background text-foreground">
       <Live />
-      {sheet}
       <aside
         ref={flowBox}
         tabIndex={-1}
         aria-label="Courses"
-        style={{ width: `${width}px` }}
-        className="relative flex outline-none shrink-0 flex-col border-r-(length:--border-width) border-border"
+        style={{ width: 430 }}
+        className="relative flex w-[430px] shrink-0 flex-col overflow-hidden border-r-(length:--border-width) border-border outline-none"
       >
-        {/* Drag the divider to resize; arrow keys nudge it, double-click resets. The width is remembered. */}
-        {/* biome-ignore lint/a11y/useSemanticElements: a draggable divider; an <hr> can't hold the width label or take focus */}
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize sidebar"
-          aria-valuenow={width}
-          aria-valuemin={260}
-          aria-valuemax={520}
-          tabIndex={0}
-          data-dragging={dragging || undefined}
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            setDragging(true);
-          }}
-          onPointerMove={(e) => dragging && setWidth(clamp(e.clientX))}
-          onPointerUp={() => setDragging(false)}
-          onDblClick={() => setWidth(357)}
-          onKeyDown={(e) => {
-            const d = (
-              { ArrowLeft: -10, ArrowRight: 10 } as Record<string, number>
-            )[e.key];
-            if (d) setWidth((w) => clamp(w + d));
-          }}
-          className="group focus-ring absolute inset-y-0 -right-1.5 z-10 w-3 cursor-col-resize touch-none select-none after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:transition-colors hover:after:bg-ring data-dragging:after:bg-ring"
-        >
-          <span className="pointer-events-none absolute top-3 left-4 hidden rounded-md bg-primary px-2 py-1 text-base text-primary-foreground tabular-nums shadow-ui-md group-hover:block group-data-dragging:block">
-            {width}px
-          </span>
-        </div>
         {flow}
-        {added.length > 0 && (
-          <RegisterBar added={added} register={() => setRegistering(true)} />
-        )}
       </aside>
       <div className="relative flex min-w-0 flex-1">
         <Calendar
@@ -700,10 +562,9 @@ export function App() {
           setWeek={setWeek}
           hours={hours}
           events={events}
-          edit={edit}
+          open={open}
           adding={adding}
         />
-        {empty && <EmptyWeek term={term} phone={false} find={find} />}
       </div>
       {pill}
     </div>

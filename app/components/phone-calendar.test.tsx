@@ -27,7 +27,7 @@ function show(over: Partial<PhoneCalendarProps> = {}) {
     setWeek: vi.fn(),
     hours: [480, 1200] as [number, number],
     events: [],
-    edit: vi.fn(),
+    open: vi.fn(),
     adding: false,
     openSearch: vi.fn(),
     searching: false,
@@ -233,22 +233,22 @@ describe("swiping", () => {
   });
 
   it("that starts on a class changes the week without opening the class", () => {
-    const { setWeek, edit } = show({ week: 5, events: [cls()] });
+    const { setWeek, open } = show({ week: 5, events: [cls()] });
     const lecture = classNamed(LECTURE);
     drag(-120, 0, lecture);
     fireEvent.click(lecture); // the click a browser sends when the finger lifts
     expect(setWeek).toHaveBeenCalledWith(6);
-    expect(edit).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
     // The next tap is a tap again.
     fireEvent.pointerDown(lecture, { pointerId: 1, clientX: 50, clientY: 50 });
     fireEvent.pointerUp(lecture, { pointerId: 1, clientX: 50, clientY: 50 });
     fireEvent.click(lecture);
-    expect(edit).toHaveBeenCalledWith("CSC110", "Lecture");
+    expect(open).toHaveBeenCalledWith("CSC110", "Lecture");
   });
 });
 
 describe("tapping a class", () => {
-  it("changes that course's section of that type", () => {
+  it("opens that course's page, with the type pressed", () => {
     const lab = cls({
       day: 1,
       course: "ED-D101",
@@ -256,30 +256,35 @@ describe("tapping a class", () => {
       type: "Lab",
       section: "B02",
     });
-    const { edit } = show({ events: [cls(), lab] });
+    const { open } = show({ events: [cls(), lab] });
     fireEvent.click(classNamed("ED-D 101 Lab B02, Tuesday 10:00–11:20 AM"));
-    expect(edit).toHaveBeenLastCalledWith("ED-D101", "Lab");
+    expect(open).toHaveBeenLastCalledWith("ED-D101", "Lab");
     fireEvent.click(classNamed(LECTURE));
-    expect(edit).toHaveBeenLastCalledWith("CSC110", "Lecture");
-    expect(edit).toHaveBeenCalledTimes(2);
+    expect(open).toHaveBeenLastCalledWith("CSC110", "Lecture");
+    expect(open).toHaveBeenCalledTimes(2);
   });
 
   it("does nothing while a course is being added", () => {
-    const { edit } = show({ events: [cls()], adding: true });
+    const { open } = show({ events: [cls()], adding: true });
     expect(live(classNamed(LECTURE))).toBe(false);
     fireEvent.click(classNamed(LECTURE));
-    expect(edit).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
   });
 
   it("does nothing on a section that's only a preview, beside one that's on the schedule", () => {
     const preview = cls({ day: 1, section: "A02", preview: true });
-    const { edit } = show({ events: [cls(), preview] });
+    const { open } = show({ events: [cls(), preview] });
     const previewed = classNamed("CSC 110 Lecture A02, Tuesday 10:00–11:20 AM");
     expect(live(classNamed(LECTURE))).toBe(true);
     expect(live(previewed)).toBe(false);
     expect(previewed.getAttribute("aria-disabled")).toBe("true");
+    expect(classNamed(LECTURE).className).toContain("anim-swap");
+    expect(classNamed(LECTURE).className).not.toContain(
+      "transition-[left,width",
+    );
+    expect(previewed.className).not.toContain("anim-swap");
     fireEvent.click(previewed);
-    expect(edit).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
   });
 
   it("is one button for a class that has just landed, splash and all", () => {
@@ -308,7 +313,7 @@ describe("classes at the same time", () => {
   ];
 
   it("are all there, each at its own time, reachable and side by side", () => {
-    const { edit } = show({ events: clash });
+    const { open } = show({ events: clash });
     expect(classes()).toEqual(names);
     expect(names.map((name) => drawn(classNamed(name)))).toEqual([
       { day: "Monday", start: 600, end: 680 },
@@ -319,7 +324,7 @@ describe("classes at the same time", () => {
       expect(live(classNamed(name))).toBe(true);
       fireEvent.click(classNamed(name));
     }
-    expect(vi.mocked(edit).mock.calls).toEqual([
+    expect(vi.mocked(open).mock.calls).toEqual([
       ["CSC110", "Lecture"],
       ["MATH100", "Lecture"],
       ["PHYS110", "Lab"],
@@ -335,45 +340,6 @@ describe("the header", () => {
     const { openSearch } = show();
     fireEvent.click(screen.getByRole("button", { name: "Find a course" }));
     expect(openSearch).toHaveBeenCalledOnce();
-  });
-
-  it("has no way to the CRNs while there's nothing to register", () => {
-    show();
-    expect(
-      screen.queryByRole("button", { name: "CRNs to register" }),
-    ).toBeNull();
-  });
-
-  it("opens the CRNs to register once there is", () => {
-    const openRegister = vi.fn();
-    show({ openRegister });
-    fireEvent.click(screen.getByRole("button", { name: "CRNs to register" }));
-    expect(openRegister).toHaveBeenCalledOnce();
-  });
-
-  it("marks the way to the CRNs only while the schedule has a conflict, and says so in its name", () => {
-    const { rerender, ...props } = show({ openRegister: vi.fn() });
-    const fine = screen.getByRole("button", { name: "CRNs to register" });
-    expect(fine.querySelector("[aria-hidden]:not(svg)")).toBeNull();
-
-    rerender(<PhoneCalendar {...props} conflict />);
-    expect(
-      screen.queryByRole("button", { name: "CRNs to register" }),
-    ).toBeNull();
-    const marked = screen.getByRole("button", {
-      name: "CRNs to register: the schedule has a conflict",
-    });
-    // The mark is for the eye; the name carries it for everyone else.
-    expect(marked.querySelector("[aria-hidden]:not(svg)")).toBeTruthy();
-    fireEvent.click(marked);
-    expect(props.openRegister).toHaveBeenCalledOnce();
-
-    rerender(<PhoneCalendar {...props} conflict={false} />);
-    expect(
-      screen
-        .getByRole("button", { name: "CRNs to register" })
-        .querySelector("[aria-hidden]:not(svg)"),
-    ).toBeNull();
   });
 
   it("shows the search field and the course list it's given", () => {

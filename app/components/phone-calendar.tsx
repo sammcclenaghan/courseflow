@@ -1,4 +1,4 @@
-// Phone: the calendar full screen, the course flow in a sheet over it, small trays for choices.
+// Phone: the calendar full screen, the course flow in a tray over it, small trays for choices.
 import { Dialog } from "@base-ui/react/dialog";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -16,7 +16,6 @@ import { DAYS, termName } from "../format.ts";
 import { mondayOf, type Span } from "../weeks.ts";
 import { EventText, Landing } from "./event.tsx";
 import { RoundButton } from "./round-button.tsx";
-import { Mark } from "./status.tsx";
 import { Icon } from "./ui/icon.tsx";
 import { wrapTab } from "./wrap-tab.ts";
 
@@ -75,15 +74,11 @@ export type PhoneCalendarProps = {
   hours: [number, number];
   /** The classes that meet in this week. */
   events: WeekEvent[];
-  /** A class was tapped: change that section. */
-  edit: (course: string, type: string) => void;
+  /** A class was tapped: open its course, with the section type to change if that's the choice. */
+  open: (course: string, type: string) => void;
   /** A course is being added, so the classes already there aren't buttons for now. */
   adding: boolean;
   openSearch: () => void;
-  /** Opens the CRN list; left out while the schedule is empty, and the button with it. */
-  openRegister?: () => void;
-  /** The schedule has a conflict: the Register button wears the mark, and says so. */
-  conflict?: boolean;
   /** The header's search field has become the page. */
   searching: boolean;
   /** The course tray is up: leave room to scroll the evening past it. */
@@ -104,11 +99,9 @@ export function PhoneCalendar({
   setWeek,
   hours,
   events,
-  edit,
+  open,
   adding,
   openSearch,
-  openRegister,
-  conflict,
   searching,
   trayOpen,
   search,
@@ -132,7 +125,7 @@ export function PhoneCalendar({
   const previews = events.filter((e) => e.preview || e.pop !== undefined); // being chosen, or just added (so the pop is seen)
   const previewed = previews.map((e) => e.key + (e.preview ? "p" : "c")).join();
 
-  // A section being previewed scrolls into the part of the calendar the sheet leaves showing.
+  // A section being previewed scrolls into the part of the calendar the tray leaves showing.
   useEffect(() => {
     const el = scroller.current;
     let these = previews;
@@ -197,26 +190,6 @@ export function PhoneCalendar({
               </span>
             </button>
             <span className="flex-1" />
-            {openRegister && (
-              <button
-                type="button"
-                aria-label={
-                  conflict
-                    ? "CRNs to register: the schedule has a conflict"
-                    : "CRNs to register"
-                }
-                onClick={openRegister}
-                className="anim-pop-in interactive focus-ring relative -mr-1 flex size-[2.75rem] shrink-0 items-center justify-center rounded-pill"
-              >
-                <Icon name="list" className="size-[1.5rem]" />
-                {conflict && (
-                  <Mark
-                    variant="warning"
-                    className="anim-pop-in absolute top-1 right-0.5 ring-2 ring-background"
-                  />
-                )}
-              </button>
-            )}
             <button
               type="button"
               aria-label="Find a course"
@@ -455,11 +428,13 @@ export function PhoneCalendar({
                           aria-disabled={!live || undefined}
                           aria-label={`${e.code} ${e.type} ${e.section}, ${WEEKDAYS[column]} ${tight(e.start, e.end)}`}
                           onClick={() =>
-                            !swiped.current && live && edit(e.course, e.type)
+                            !swiped.current && live && open(e.course, e.type)
                           }
                           className={cn(
-                            "interactive absolute overflow-hidden rounded-[6px] text-left transition-[left,width,scale,background-color,color] ease-sheet",
-                            e.pop !== undefined ? "anim-land" : "anim-swap",
+                            "interactive absolute overflow-hidden rounded-[6px] text-left",
+                            e.pop !== undefined
+                              ? "anim-land"
+                              : !e.preview && "anim-swap",
                             e.tone,
                           )}
                         >

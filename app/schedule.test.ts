@@ -18,7 +18,6 @@ import {
   onWeek,
   options,
   put,
-  registration,
   remove,
   rows,
   settle,
@@ -424,16 +423,6 @@ describe("onWeek", () => {
     expect(onWeek(section("A01", "Lecture", [tba, at([0, 2], 600, 650)]))).toBe(
       true,
     );
-  });
-});
-
-describe("registration", () => {
-  it("lists every picked CRN in order", () => {
-    expect(registration(week, sections)).toEqual([
-      { code: "SENG265", type: "Lecture", number: "A01", crn: "SENG265-A01" },
-      { code: "SENG265", type: "Lab", number: "B03", crn: "SENG265-B03" },
-      { code: "STAT260", type: "Lecture", number: "A02", crn: "STAT260-A02" },
-    ]);
   });
 });
 

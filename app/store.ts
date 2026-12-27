@@ -2,11 +2,9 @@
 // the loaded data. Schedules and the term persist in localStorage. Call start()
 // once, before the first render (main.tsx does).
 import { computed, effect, signal } from "@preact/signals";
-import { displayCode } from "../catalog/codes.ts";
 import type { CourseIndex } from "../catalog/courses.ts";
 import type { TermSections } from "../catalog/terms.ts";
 import { loadIndex, loadSections, loadTerms } from "./data.ts";
-import { termName } from "./format.ts";
 import {
   blocks,
   clashes,
@@ -99,82 +97,34 @@ export const offered = (code: string) =>
 
 /**
  * Replaces the current term's picks, e.g. setEntries(add(entries.value, …)).
- * Pass `code` to change another term's, as an undo made after a term switch does.
+ * Pass `code` to change another term's.
  */
 export function setEntries(next: Entry[], code = term.value) {
   picks.value = { ...picks.value, [code]: next };
 }
 
-/** A change that can be undone: what it was, and how things stood just after it. */
-export type Undo = {
-  text: string;
-  at: Record<string, Entry[]>;
-  undo: () => void;
-};
-const latest = signal<Undo | null>(null);
-/** The undo to offer: the latest undoable change, while nothing else has changed the picks since. */
-export const notice = computed(() =>
-  latest.value?.at === picks.value ? latest.value : null,
-);
-
-/**
- * Makes a change to the picks that can be taken back, e.g.
- * undoable("Week cleared", () => setEntries([])). Undo puts every term's picks
- * back as they were, and shows the term `back` (the one on screen, unless told otherwise), so you see what came
- * back. Any later change to the picks retires the undo, so it never overwrites newer work.
- */
-export function undoable(text: string, change: () => void, back = term.value) {
-  const before = picks.value;
-  change();
-  latest.value = {
-    text,
-    at: picks.value,
-    undo() {
-      latest.value = null;
-      term.value = back;
-      picks.value = before;
-    },
-  };
-}
-
 /**
  * Puts a course with its chosen sections on a term's schedule: new at the end in the first free colour, or in its
  * own place and colour if it's there already (a changed section). Moving it `from` another term takes it off that
- * one in the same step, keeps its colour if that's free here, and can be undone (the undo shows `from` again).
+ * one in the same step and keeps its colour if that's free here.
  */
 export function place(entry: Entry, to = term.value, from?: string) {
-  const change = () => {
-    const all = picks.value;
-    const list = all[to] ?? [];
-    const was = from
-      ? all[from]?.find((e) => e.code === entry.code)
-      : undefined;
-    const color =
-      list.find((e) => e.code === entry.code)?.color ??
-      freeColor(list, was?.color);
-    picks.value = {
-      ...all,
-      ...(from &&
-        from !== to && { [from]: remove(all[from] ?? [], entry.code) }),
-      [to]: put(list, { ...entry, color }),
-    };
+  const all = picks.value;
+  const list = all[to] ?? [];
+  const was = from ? all[from]?.find((e) => e.code === entry.code) : undefined;
+  const color =
+    list.find((e) => e.code === entry.code)?.color ??
+    freeColor(list, was?.color);
+  picks.value = {
+    ...all,
+    ...(from && from !== to && { [from]: remove(all[from] ?? [], entry.code) }),
+    [to]: put(list, { ...entry, color }),
   };
-  if (from && from !== to)
-    undoable(
-      `Moved ${displayCode(entry.code)} to ${termName(to)}`,
-      change,
-      from,
-    );
-  else change();
 }
 
-/** Takes a course off a term's schedule, with an undo that puts it back where it was. */
+/** Takes a course off a term's schedule. */
 export function drop(code: string, from = term.value) {
-  undoable(
-    `Removed ${displayCode(code)}`,
-    () => setEntries(remove(picks.value[from] ?? [], code), from),
-    from,
-  );
+  setEntries(remove(picks.value[from] ?? [], code), from);
 }
 
 /** A data file didn't load (offline, say): the week offers to try again. */
@@ -185,7 +135,7 @@ export const saved = signal(true);
 /** Loads the terms, the course index and the current term's sections, again after a failure. */
 export function retry() {
   failed.value = false;
-  // The latest term is the next one to register for, so it's where a new
+  // The latest term is the one ahead, so it's where a new
   // student starts, and where anyone lands if their saved term is gone.
   loadTerms().then(
     (list) => {

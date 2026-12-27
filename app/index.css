@@ -236,20 +236,6 @@ body,
   animation: pop-in calc(var(--dur-overlay) * 2) var(--curve-overlay) both;
 }
 
-/* The undo pill goes as it came, just before its time (--life, from app.tsx) is up. */
-@keyframes pill-out {
-  to {
-    opacity: 0;
-    scale: 0.9;
-    filter: blur(2px);
-  }
-}
-@utility anim-pill-timed {
-  animation:
-    pop-in calc(var(--dur-overlay) * 2) var(--curve-overlay) both,
-    pill-out var(--dur-overlay) ease-in calc(var(--life) - var(--dur-overlay))
-    forwards;
-}
 /* What a tray is leaving (tray.tsx's ghost) only fades: nothing in it plays its entrance again. */
 [data-ghost] * {
   animation: none; /* unlayered, so it outranks the utilities */
@@ -385,54 +371,6 @@ html {
   }
 }
 
-/* A sheet over the whole app (components/sheet.tsx). It rises on the sheet curve while the app behind steps back: a
-   little smaller, round-cornered, on black. Reduced motion: the app stays put, the sheet and its dim only fade. */
-#app {
-  overflow: clip;
-  transform-origin: 50% 0;
-  transition-property: scale, translate, border-radius;
-  transition-duration: calc(var(--dur-overlay) * 2);
-  transition-timing-function: var(--curve-sheet);
-}
-body:has([data-sheet]) {
-  background: var(--color-black);
-}
-@utility anim-sheet-dim {
-  transition: opacity calc(var(--dur-overlay) * 2) var(--curve-sheet);
-  &[data-starting-style],
-  &[data-ending-style] {
-    opacity: 0;
-  }
-}
-@utility anim-sheet {
-  transition:
-    translate calc(var(--dur-overlay) * 2) var(--curve-sheet),
-    opacity calc(var(--dur-overlay) * 2) ease;
-  @media (prefers-reduced-motion: no-preference) {
-    &[data-starting-style],
-    &[data-ending-style] {
-      translate: 0 100%;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    &[data-starting-style],
-    &[data-ending-style] {
-      opacity: 0;
-    }
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  body:has([data-sheet]:not([data-ending-style])) #app {
-    scale: calc(0.94 + 0.06 * var(--sheet-away, 0));
-    translate: 0 calc(0.75rem * (1 - var(--sheet-away, 0)));
-    border-radius: var(--radius-xl);
-  }
-  /* While the sheet is dragged the app follows the finger, not the clock. */
-  [data-sheet-drag] #app {
-    transition: none;
-  }
-}
-
 /* A waitlisted section shakes when tapped: it can't be chosen. */
 @keyframes shake {
   0%,
@@ -451,31 +389,6 @@ body:has([data-sheet]) {
   80% {
     translate: 2px;
   }
-}
-/* Register's status pill refusing a press on Copy: the same shake, wider and a beat longer, since it's the only answer. */
-@keyframes refuse {
-  0%,
-  100% {
-    translate: 0;
-  }
-  15% {
-    translate: -10px;
-  }
-  35% {
-    translate: 9px;
-  }
-  55% {
-    translate: -6px;
-  }
-  75% {
-    translate: 4px;
-  }
-  90% {
-    translate: -2px;
-  }
-}
-@utility anim-refuse {
-  animation: refuse calc(var(--dur-overlay) * 2.8) ease-out;
 }
 @utility anim-shake {
   animation: shake calc(var(--dur-overlay) * 1.9) ease-out;

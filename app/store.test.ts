@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   drop,
   entries,
-  notice,
   offered,
   picks,
   place,
@@ -11,7 +10,6 @@ import {
   setEntries,
   term,
   terms,
-  undoable,
 } from "./store.ts";
 
 describe("restore", () => {
@@ -62,34 +60,6 @@ describe("setEntries", () => {
   });
 });
 
-describe("undoable", () => {
-  const csc = { code: "CSC225", crns: ["10780"], color: 0 };
-  const math = { code: "MATH122", crns: ["20001"], color: 1 };
-
-  it("puts the picks and the term back", () => {
-    term.value = "202609";
-    picks.value = { "202609": [csc, math], "202701": [math] };
-    undoable("Week cleared", () => setEntries([]));
-    expect(entries.value).toEqual([]);
-    expect(notice.value?.text).toBe("Week cleared");
-
-    term.value = "202701"; // looking at another term doesn't retire it
-    notice.value?.undo();
-    expect(term.value).toBe("202609");
-    expect(entries.value).toEqual([csc, math]);
-    expect(picks.value["202701"]).toEqual([math]);
-    expect(notice.value).toBeNull();
-  });
-
-  it("retires once anything else changes the picks", () => {
-    term.value = "202609";
-    picks.value = { "202609": [csc] };
-    undoable("Week cleared", () => setEntries([]));
-    setEntries([math]);
-    expect(notice.value).toBeNull();
-  });
-});
-
 describe("place and drop", () => {
   const csc = { code: "CSC225", crns: ["10780"], color: 0 };
   const math = { code: "MATH122", crns: ["20001"], color: 1 };
@@ -101,10 +71,9 @@ describe("place and drop", () => {
     expect(entries.value).toEqual([math, csc]);
     place({ code: "MATH122", crns: ["20002"], color: 5 });
     expect(entries.value).toEqual([{ ...math, crns: ["20002"] }, csc]);
-    expect(notice.value).toBeNull(); // nothing lost, nothing to undo
   });
 
-  it("moves a course to another term in its colour, and back on undo", () => {
+  it("moves a course to another term in its colour", () => {
     const phil = { code: "PHIL100", crns: ["30001"], color: 4 };
     term.value = "202701"; // the move's picker shows the term it's going to
     picks.value = { "202609": [csc, phil, math], "202701": [csc] };
@@ -113,11 +82,6 @@ describe("place and drop", () => {
       "202609": [csc, math],
       "202701": [csc, { ...phil, crns: ["40001"] }],
     });
-    expect(notice.value?.text).toBe("Moved PHIL 100 to Spring 2027");
-    notice.value?.undo();
-    expect(term.value).toBe("202609");
-    expect(picks.value["202609"]).toEqual([csc, phil, math]);
-    expect(picks.value["202701"]).toEqual([csc]);
   });
 
   it("gives a moved course a free colour when its own is taken", () => {
@@ -130,14 +94,11 @@ describe("place and drop", () => {
     });
   });
 
-  it("removes a course, and puts it back where it was", () => {
+  it("removes a course", () => {
     term.value = "202609";
     picks.value = { "202609": [csc, math] };
     drop("CSC225");
     expect(entries.value).toEqual([math]);
-    expect(notice.value?.text).toBe("Removed CSC 225");
-    notice.value?.undo();
-    expect(entries.value).toEqual([csc, math]);
   });
 });
 

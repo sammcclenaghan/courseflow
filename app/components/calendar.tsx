@@ -1,7 +1,7 @@
 // The wide calendar: the week beside the sidebar, Monday to Friday, 8 AM – 8 PM or as long as the classes run.
 import { useState } from "preact/hooks";
 import { cn } from "../cn.ts";
-import { addDays, formatDate, today as todayIs } from "../dates.ts";
+import { addDays, today as todayIs } from "../dates.ts";
 import {
   hourRows,
   place,
@@ -10,7 +10,7 @@ import {
   type WeekEvent,
 } from "../events.ts";
 import { DAYS, range, weekLabel } from "../format.ts";
-import { mondayOf, type Span, startWeek } from "../weeks.ts";
+import { mondayOf, type Span } from "../weeks.ts";
 import { EventText, Landing } from "./event.tsx";
 import { Button } from "./ui/button.tsx";
 import { Icon } from "./ui/icon.tsx";
@@ -28,7 +28,7 @@ function WeekGrid({
   choose: (w: number) => void;
 }) {
   return (
-    <div className="grid grid-cols-3 gap-1">
+    <div className="grid grid-cols-3 gap-1.5">
       {Array.from({ length: span.weeks }, (_, w) => {
         const mon = mondayOf(span, w);
         return (
@@ -38,22 +38,13 @@ function WeekGrid({
             onClick={() => choose(w)}
             aria-current={w === week || undefined}
             className={cn(
-              "interactive focus-ring flex flex-col rounded-lg px-3 py-2 text-left hover:bg-muted",
-              w === week &&
-                "bg-primary text-primary-foreground hover:bg-primary",
+              "interactive focus-ring flex h-10 items-center justify-center rounded-lg px-3 text-base font-medium whitespace-nowrap",
+              w === week
+                ? "bg-background font-strong text-foreground shadow-ui-sm"
+                : "text-muted-foreground hover:bg-background/60 hover:text-foreground",
             )}
           >
-            <span className="text-base leading-6 font-medium">
-              Week {w + 1}
-            </span>
-            <span
-              className={cn(
-                "text-base leading-6 text-muted-foreground",
-                w === week && "text-primary-foreground/70",
-              )}
-            >
-              {formatDate(mon, false)}
-            </span>
+            Week {w + 1}
           </button>
         );
       })}
@@ -71,11 +62,11 @@ export type CalendarProps = {
   hours: [number, number];
   /** The classes that meet in this week. */
   events: WeekEvent[];
-  /** A class was pressed: change that section. */
-  edit: (course: string, type: string) => void;
+  /** A class was pressed: open its course, with the section type to change if that's the choice. */
+  open: (course: string, type: string) => void;
   /** A course is being added, so the classes already there aren't buttons for now. */
   adding: boolean;
-  /** Today, "YYYY-MM-DD": its column's name is marked, and Today goes to its week. The real one by default. */
+  /** Today, "YYYY-MM-DD": its column's name is marked. The real one by default. */
   today?: string;
 };
 
@@ -85,7 +76,7 @@ export function Calendar({
   setWeek,
   hours,
   events,
-  edit,
+  open,
   adding,
   today = todayIs(),
 }: CalendarProps) {
@@ -97,19 +88,10 @@ export function Calendar({
   return (
     <main className="flex min-w-0 flex-1 flex-col">
       <header className="flex h-18 shrink-0 items-center justify-between gap-4 px-5">
-        <h1 key={monday} className="anim-swap text-title font-strong">
+        <h1 className="text-title font-strong">
           {monday && weekLabel(monday)}
         </h1>
         <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            size="lg"
-            disabled={!span}
-            onClick={() => span && setWeek(startWeek(span, today))}
-            className="rounded-pill font-strong"
-          >
-            Today
-          </Button>
           <Button
             variant="secondary"
             size="icon-lg"
@@ -149,7 +131,7 @@ export function Calendar({
               align="end"
               sideOffset={8}
               aria-label="Weeks"
-              className="w-88 rounded-xl! border-transparent! p-1.5! shadow-ui-lg"
+              className="w-88 rounded-tray! border-transparent! bg-muted! p-2! shadow-ui-lg"
             >
               {span && (
                 <WeekGrid
@@ -224,7 +206,7 @@ export function Calendar({
                   ),
               )}
               {placed[day].map(({ e, small, alone, text, style }) => {
-                // A class is a button that changes its section; not while a course is being added, and not a preview.
+                // A class is a button that opens its course; not while a course is being added, and not a preview.
                 // (Always a button, so it isn't remounted, and re-faded, when an add starts or ends.)
                 const live = !adding && !e.preview;
                 return (
@@ -234,10 +216,12 @@ export function Calendar({
                       tabIndex={live ? 0 : -1}
                       aria-disabled={!live || undefined}
                       aria-label={`${e.code} ${e.type} ${e.section}, ${WEEKDAYS[day]} ${tight(e.start, e.end)}`}
-                      onClick={() => live && edit(e.course, e.type)}
+                      onClick={() => live && open(e.course, e.type)}
                       className={cn(
-                        "absolute overflow-hidden rounded-[6px] text-left transition-[left,width,background-color,color,filter,translate,scale] ease-sheet",
-                        e.pop !== undefined ? "anim-land" : "anim-swap",
+                        "absolute overflow-hidden rounded-[6px] text-left",
+                        e.pop !== undefined
+                          ? "anim-land"
+                          : !e.preview && "anim-swap",
                         e.tone,
                         "focus-ring",
                         live

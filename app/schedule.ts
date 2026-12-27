@@ -326,7 +326,7 @@ function touches(all: Block[], mine: (block: Block) => boolean) {
 
 /**
  * A course's clashes from `all`, once per pair of sections however many days they meet: `mine` is the course's
- * block, `other` what it meets against. Register lists them so a clash never reaches UVic unseen.
+ * block, `other` what it meets against. The picker lists them so a clash is never missed.
  */
 export function clashesOf(code: string, all: Clash[]) {
   const seen = new Set<string>();
@@ -426,18 +426,6 @@ export function easiest(
   return best && { code: best.code, section: best.section };
 }
 
-/** What to type into UVic's registration: each picked section's CRN, in order. */
-export function registration(entries: Entry[], sections: TermSections) {
-  return entries.flatMap((entry) =>
-    picked(entry, sections).map((section) => ({
-      code: entry.code,
-      type: section.type,
-      number: section.number,
-      crn: section.crn,
-    })),
-  );
-}
-
 /**
  * The week with `section` picked: chosen in place of its type's pick if the course is in the week (as withChoice()
  * would), or on its own if not.
@@ -484,7 +472,7 @@ export function clashesWith(
 
 /**
  * A schedule's conflicts, as the app counts and marks them. Everything that says "conflict" reads this one answer,
- * so the count, the marks and what stops registration can't disagree:
+ * so the count and the marks can't disagree:
  * - one conflict is a pair of sections that ever meet at once, however many days they share: `count` of them;
  * - both sections of a pair are in it, so each is marked: `of` has what a section (by CRN) meets;
  * - a course is marked when any of its sections is: `courses`.

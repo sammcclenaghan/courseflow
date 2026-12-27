@@ -9,6 +9,7 @@ import { noTime, termName, when } from "../format.ts";
 import type { Open, View } from "../plan.ts";
 import {
   choices,
+  type Entry,
   nextStep,
   options,
   settle,
@@ -97,7 +98,7 @@ export function Tray({
   span,
   phone,
   selected,
-  added,
+  scheduled,
   setView,
   setHover,
   overlap,
@@ -106,8 +107,6 @@ export function Tray({
   pick,
   remove,
   term,
-  moveTo,
-  move,
 }: {
   view: Open;
   /** The course's sections this term; none if it isn't offered. */
@@ -117,33 +116,42 @@ export function Tray({
   phone: boolean;
   /** The section previewed on the calendar: under the pointer, or on a phone the one tapped. */
   selected: Section | null;
-  /** The course is on this term's schedule. */
-  added: boolean;
+  /** The course's entry when it's on this term's schedule. */
+  scheduled?: Entry;
   setView: (v: View) => void;
   setHover: (s: Section | null) => void;
   /** What choosing a section would overlap, in words: the row is marked Conflict and says them. Undefined when it fits. */
   overlap: (s: Section) => string | undefined;
-  choose: () => void;
+  /** Starts a change: the section type on a course already on the schedule, none when choosing from scratch. */
+  choose: (type?: string) => void;
   back: () => void;
   pick: (s: Section) => void;
   remove: () => void;
   term: string;
-  /** The other terms this course is offered in, to move it to. */
-  moveTo: string[];
-  move: (to: string) => void;
 }) {
   const code = displayCode(view.code);
   const name = titleOf(view.code);
   const details = useCourse(view.code);
   const seats = useSeats(term, view.code);
-  // What's picked so far; on the course page, what's picked without choosing (a course's only lecture).
+  const added = !!scheduled;
+  // What's picked so far; on the course page, the schedule's entry, or what's picked without choosing (a course's
+  // only lecture).
   const entry =
     view.page === "pick"
       ? view.entry
-      : settle({ code: view.code, crns: [], color: 0 }, sections);
+      : (scheduled ??
+        settle({ code: view.code, crns: [], color: 0 }, sections));
   const picks = sections.filter((s) => entry.crns.includes(s.crn));
   const real = choices(sections, picks); // the steps with a real choice, for the progress dashes
   const at = view.page === "pick" ? real.indexOf(view.type) : -1;
+  // The one section type the course page offers to change: the class pressed on the week, when it has another
+  // choice, else the first real choice; none when there's nothing to change.
+  const changeType =
+    view.page === "course" && scheduled
+      ? view.type && real.includes(view.type)
+        ? view.type
+        : real[0]
+      : undefined;
   const key =
     view.page === "pick"
       ? `pick-${view.code}-${view.type}`
@@ -264,8 +272,8 @@ export function Tray({
     body = (
       <div
         className={cn(
-          "flex flex-col gap-6",
-          phone ? "pb-[1.5rem]" : "pt-3 pb-12", // wide: clear of the fade over the Register bar
+          "flex flex-col gap-5",
+          phone ? "pb-[1.5rem]" : "pt-3 pb-8",
         )}
       >
         <div className="flex flex-col gap-1">
@@ -274,57 +282,49 @@ export function Tray({
           </span>
           <span className="text-title font-strong text-balance">{name}</span>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* With nothing to choose (one section per step) the course is simply added; once added, there's nothing to change. */}
-          {sections.length > 0 && (real.length > 0 || !added) && (
+          {sections.length > 0 && (!scheduled || changeType) && (
             <Button
               size="lg"
-              onClick={choose}
-              className={cn("flex-1 rounded-pill", phone && "h-[3rem]")}
+              onClick={() => choose(changeType)}
+              className={cn("rounded-pill", phone && "h-[3rem]")}
             >
-              {!real.length
-                ? "Add to schedule"
-                : added
-                  ? "Change sections"
-                  : "Choose sections"}
+              {!scheduled
+                ? real.length
+                  ? "Choose sections"
+                  : "Add to schedule"
+                : `Change ${changeType?.toLowerCase()}`}
             </Button>
           )}
           {added && (
             <Button
-              variant="secondary"
+              variant="ghost"
               size="lg"
               onClick={remove}
-              className={cn("flex-1 rounded-pill", phone && "h-[3rem]")}
+              className={cn(
+                "rounded-lg px-3 text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:text-destructive",
+                phone && "h-[3rem]",
+              )}
             >
               Remove
             </Button>
           )}
-          {/* Quiet and only when it can happen: a course offered in another term can move there (its sections are chosen anew). */}
-          {moveTo.map((t) => (
-            <Button
-              key={t}
-              variant="ghost"
-              size="lg"
-              onClick={() => move(t)}
-              className={cn(
-                "basis-full rounded-pill text-muted-foreground",
-                phone && "h-[2.5rem]",
-              )}
-            >
-              Move to {termName(t)}
-            </Button>
-          ))}
         </div>
         {!sections.length && (
           <p className="text-base text-muted-foreground">
             Not offered in {termName(term)}.
           </p>
         )}
-        {details?.description.map((p) => (
-          <p key={p} className="text-base">
-            {p}
-          </p>
-        ))}
+        {details && details.description.length > 0 && (
+          <div className="flex flex-col gap-3">
+            {details.description.map((p) => (
+              <p key={p} className="text-base">
+                {p}
+              </p>
+            ))}
+          </div>
+        )}
       </div>
     );
     footer = null;
