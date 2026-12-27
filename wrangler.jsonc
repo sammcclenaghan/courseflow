@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "course-flow-v4",
+  "name": "courseflow",
   "compatibility_date": "2026-06-23",
   "main": "worker/index.ts",
   "assets": {
