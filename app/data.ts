@@ -13,14 +13,25 @@ import type { TermSections } from "../catalog/terms.ts";
 const cache = new Map<string, Promise<unknown>>();
 const done = new Map<string, unknown>(); // what has arrived, for drawing at once
 
-/** A data file, fetched once. A failed fetch is forgotten, so it can be retried. */
+async function get(path: string) {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+  return response.json();
+}
+
+/**
+ * A data file, fetched once. A failed fetch is forgotten, so it can be retried.
+ * A build also serves the catalogue under a name that changes with its content, which browsers keep for good
+ * (vite.config.ts): that one is asked first. A tab opened before a deploy has a name that's gone, so it falls back to
+ * the plain path.
+ */
 function json<T>(path: string): Promise<T> {
   let file = cache.get(path);
   if (!file) {
-    file = fetch(path).then((response) => {
-      if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
-      return response.json();
-    });
+    const named: string | undefined = import.meta.env.VITE_DATA;
+    file = named
+      ? get(path.replace("/data", named)).catch(() => get(path))
+      : get(path);
     file.then(
       (data) => done.set(path, data),
       () => cache.delete(path),
