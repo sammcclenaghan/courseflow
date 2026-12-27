@@ -30,6 +30,16 @@ describe("loadSeats", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it("doesn't keep a stale answer: newer numbers are on their way", async () => {
+    const fetch = answers(200, { ...seats, stale: true });
+    expect(await loadSeats("202701", "CSC226")).toEqual({
+      ...seats,
+      stale: true,
+    });
+    await loadSeats("202701", "CSC226");
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it("is unknown when the worker is, and asks again next time", async () => {
     const fetch = answers(502, { error: "unknown" });
     expect(await loadSeats("202701", "MATH100")).toBe("unknown");

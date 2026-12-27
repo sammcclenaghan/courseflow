@@ -104,6 +104,124 @@ describe("GET /api/seats/:term/:course", () => {
     expect(await second.json()).toEqual(await first.json());
   });
 
+  describe("once an answer is over a minute old", () => {
+    /** A worker's execution context: what it's given to finish after the answer has gone. */
+    const context = () => {
+      const work: Promise<unknown>[] = [];
+      return {
+        work,
+        waitUntil: (p: Promise<unknown>) => void work.push(p),
+        passThroughOnException() {},
+        props: {},
+      };
+    };
+    const ask = (course: string, ctx = context()) =>
+      app.request(`/api/seats/202701/${course}`, undefined, {}, ctx);
+    const at = (time: string) => vi.setSystemTime(new Date(time));
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    it("gives the old numbers at once, marked stale and not to be kept, and asks Banner behind them", async () => {
+      at("2027-01-04T17:00:00Z");
+      banner([row("20744", { subjectCourse: "CSC226" })]);
+      const first = await (await ask("CSC226")).json();
+
+      at("2027-01-04T17:03:00Z");
+      const fetch = banner([
+        row("20744", { subjectCourse: "CSC226", seatsAvailable: 5 }),
+      ]);
+      const ctx = context();
+      const stale = await ask("CSC226", ctx);
+      expect(stale.headers.get("Cache-Control")).toBe("no-store");
+      expect(await stale.json()).toEqual({ ...first, stale: true });
+      await Promise.all(ctx.work);
+      expect(fetch).toHaveBeenCalledTimes(2);
+
+      // The next to look gets what was fetched behind the last.
+      const fresh = await ask("CSC226");
+      expect(fresh.headers.get("Cache-Control")).toBe("public, max-age=60");
+      expect(await fresh.json()).toEqual({
+        fetchedAt: "2027-01-04T17:03:00.000Z",
+        sections: {
+          "20744": {
+            seats: 5,
+            capacity: 60,
+            waitlist: 0,
+            waitlistCapacity: 25,
+          },
+        },
+      });
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("says how much longer a fresh answer is fresh", async () => {
+      at("2027-01-04T17:00:00Z");
+      banner([row("20744", { subjectCourse: "CSC227" })]);
+      await ask("CSC227");
+      at("2027-01-04T17:00:45Z");
+      expect((await ask("CSC227")).headers.get("Cache-Control")).toBe(
+        "public, max-age=15",
+      );
+    });
+
+    it("asks Banner once however many look while it's being asked", async () => {
+      at("2027-01-04T17:00:00Z");
+      banner([row("20744", { subjectCourse: "CSC228" })]);
+      await ask("CSC228");
+      at("2027-01-04T17:02:00Z");
+      const fetch = banner([row("20744", { subjectCourse: "CSC228" })]);
+      const ctx = context();
+      const all = await Promise.all([
+        ask("CSC228", ctx),
+        ask("CSC228", ctx),
+        ask("CSC228", ctx),
+      ]);
+      await Promise.all(ctx.work);
+      expect(all.map((r) => r.status)).toEqual([200, 200, 200]);
+      expect(fetch).toHaveBeenCalledTimes(2); // one session, one search
+    });
+
+    it("keeps giving the old numbers when Banner fails behind them, and leaves Banner alone for a while", async () => {
+      at("2027-01-04T17:00:00Z");
+      banner([row("20744", { subjectCourse: "CSC229" })]);
+      const first = await (await ask("CSC229")).json();
+      at("2027-01-04T17:02:00Z");
+      const down = vi.fn(async () => new Response("", { status: 503 }));
+      vi.stubGlobal("fetch", down);
+      const ctx = context();
+      expect(await (await ask("CSC229", ctx)).json()).toEqual({
+        ...first,
+        stale: true,
+      });
+      await Promise.all(ctx.work);
+      at("2027-01-04T17:02:10Z");
+      expect((await ask("CSC229", ctx)).status).toBe(200);
+      await Promise.all(ctx.work);
+      expect(down).toHaveBeenCalledTimes(1);
+      // Half a minute on, it's tried again.
+      at("2027-01-04T17:02:31Z");
+      await ask("CSC229", ctx);
+      await Promise.all(ctx.work);
+      expect(down).toHaveBeenCalledTimes(2);
+    });
+
+    it("waits for Banner when the old numbers are over ten minutes old", async () => {
+      at("2027-01-04T17:00:00Z");
+      banner([row("20744", { subjectCourse: "CSC230" })]);
+      await ask("CSC230");
+      at("2027-01-04T17:10:00Z");
+      const fetch = banner([
+        row("20744", { subjectCourse: "CSC230", seatsAvailable: 1 }),
+      ]);
+      const late = await ask("CSC230");
+      expect(fetch).toHaveBeenCalledTimes(2);
+      const body = await late.json();
+      expect(body.stale).toBeUndefined();
+      expect(body.fetchedAt).toBe("2027-01-04T17:10:00.000Z");
+      expect(body.sections["20744"].seats).toBe(1);
+    });
+  });
+
   it.each([
     [
       "Banner is down",

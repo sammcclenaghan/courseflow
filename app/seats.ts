@@ -14,7 +14,7 @@ const cache = new Map<
 /**
  * A course's seats by CRN and when they were fetched, or "unknown" when they
  * can't be had: draw nothing then, never a guess. Never rejects. An unknown is
- * forgotten, so asking again tries again.
+ * forgotten, so asking again tries again; so is a stale answer (see CourseSeats).
  */
 export function loadSeats(
   term: string,
@@ -33,7 +33,9 @@ export function loadSeats(
   const entry = { at: Date.now(), seats };
   cache.set(path, entry);
   seats.then((result) => {
-    if (result === "unknown" && cache.get(path) === entry) cache.delete(path);
+    // Only a fresh answer is kept: an unknown is tried again, and a stale one has newer numbers coming behind it.
+    if ((result === "unknown" || result.stale) && cache.get(path) === entry)
+      cache.delete(path);
   });
   return seats;
 }

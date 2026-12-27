@@ -55,6 +55,29 @@ describe("useSeats", () => {
     expect(result.current).toBeUndefined();
   });
 
+  it("fetches the newer numbers a few seconds after stale ones, once, then waits its minute", async () => {
+    let answer: unknown = { ...seats(27), stale: true };
+    const fetch = vi.fn(async () => Response.json(answer));
+    vi.stubGlobal("fetch", fetch);
+    const { result } = renderHook(() => useSeats("202701", "PHYS111"));
+    await settle();
+    expect(result.current?.sections["20744"].seats).toBe(27);
+
+    // Banner hasn't answered the worker yet: stale again, and it isn't asked a third time.
+    await pass(5_000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await pass(20_000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+
+    // The minute's turn: stale still, so newer ones are fetched a few seconds on, and arrive.
+    await pass(35_000);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    answer = seats(3);
+    await pass(5_000);
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(result.current).toEqual(seats(3));
+  });
+
   it("doesn't ask while the page is hidden, and asks as it comes back", async () => {
     const fetch = vi.fn(async () => Response.json(seats(27)));
     vi.stubGlobal("fetch", fetch);

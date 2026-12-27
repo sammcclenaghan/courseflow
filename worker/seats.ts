@@ -10,6 +10,8 @@ export type CourseSeats = {
   fetchedAt: string;
   /** Every section of the course, by CRN. */
   sections: Record<string, SectionSeats>;
+  /** Over a minute old, given at once while newer numbers are fetched: ask again shortly for those. */
+  stale?: true;
 };
 
 export type SectionSeats = {

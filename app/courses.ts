@@ -18,7 +18,8 @@ export const offered = computed(() => {
   return sections ? index.value.filter(([code]) => sections[code]) : [];
 });
 
-// Subject names and description words are 290KB, so they load when the search field is first used.
+// Subject names and description words are 216KB compressed, so they load after the first screen: once the page is idle
+// (main.tsx), or when the search field is first used if that comes sooner or the first try failed.
 const words = signal<Parameters<typeof engine>[1]>(undefined);
 let asked = false;
 export function warmSearch() {
@@ -27,6 +28,9 @@ export function warmSearch() {
   loadSearch().then(
     (extra) => {
       words.value = extra;
+      // Build the index now, in a turn of its own: left to the first letter typed, that letter waits on it (over
+      // 100ms on a phone).
+      setTimeout(() => searcher.peek());
     },
     () => {
       asked = false; // titles and codes still search; try again on the next focus
@@ -71,12 +75,18 @@ export function useSeats(term: string, code: string): CourseSeats | undefined {
   const key = `${term} ${code}`;
   useEffect(() => {
     let live = true;
+    let soon: ReturnType<typeof setTimeout> | undefined;
     const ask = () => {
       if (document.hidden) return;
       loadSeats(term, code).then((found) => {
         // Unknown now: the numbers from before are of no known age, so they go.
-        if (live)
-          setSeats(found === "unknown" ? undefined : { key, seats: found });
+        if (!live) return;
+        setSeats(found === "unknown" ? undefined : { key, seats: found });
+        // Stale numbers came at once, with newer ones on their way: fetch those, once. If they're stale again (Banner
+        // is slow, or down), the minute's turn is soon enough.
+        const stale = found !== "unknown" && found.stale === true;
+        if (stale && !soon) soon = setTimeout(ask, 5_000);
+        else soon = undefined;
       });
     };
     ask();
@@ -84,6 +94,7 @@ export function useSeats(term: string, code: string): CourseSeats | undefined {
     document.addEventListener("visibilitychange", ask);
     return () => {
       live = false;
+      clearTimeout(soon);
       clearInterval(again);
       document.removeEventListener("visibilitychange", ask);
     };
