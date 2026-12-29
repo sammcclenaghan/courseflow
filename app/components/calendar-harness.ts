@@ -1,7 +1,7 @@
 // What the calendar tests share: a term, a class to draw, and ways to read a rendered week back as a student (or a
 // screen reader) meets it. Only *.test.tsx files import this; they run in jsdom, which lays nothing out, so "where a
 // class is drawn" is read from the place the component gave it, against the hour labels drawn beside it.
-import { cleanup, screen } from "@testing-library/preact";
+import { cleanup, fireEvent, screen } from "@testing-library/preact";
 import { afterEach } from "vitest";
 import type { TermSections } from "../../catalog/terms.ts";
 import { WEEKDAYS, type WeekEvent } from "../events.ts";
@@ -153,3 +153,16 @@ export const FALL_SECTIONS: TermSections = {
     },
   ],
 };
+
+/** Opens a menu by its button's name ("Term") and gives its choices. */
+export async function choices(name: string) {
+  fireEvent.click(screen.getByRole("combobox", { name }));
+  await screen.findByRole("listbox");
+  return screen.getAllByRole("option");
+}
+/** Chooses as a keyboard does: jsdom has no pointer to press with. */
+export function choose(option: HTMLElement) {
+  option.focus();
+  fireEvent.keyDown(option, { key: "Enter" });
+  fireEvent.click(option);
+}

@@ -56,7 +56,6 @@ In `app/components/ui`, only the ones the app uses, so the bundle carries nothin
 - `button`: Actions. Variants: primary, secondary, outline, ghost, brand, destructive, link. Sizes sm, md, lg, icon. buttonClass() styles links as buttons. (buttonClass, Button)
 - `icon`: `<Icon name="…" />`, Phosphor bold. Add a name to its map to use another icon. (Icon)
 - `input`: Single-line text entry. (Input)
-- `popover`: Floating panel anchored to a trigger for small, non-blocking tasks. (Popover, PopoverTrigger, PopoverContent, PopoverHeader, PopoverTitle, PopoverDescription, PopoverClose)
 - `scroll-area`: Scrollable region with themed, unobtrusive scrollbars. (ScrollArea, ScrollBar)
 - `select`: One choice from a list in a popup. (Select, SelectLabel, SelectTrigger, SelectValue, SelectContent, SelectItem, SelectGroup, …)
 - `tooltip`: Short label on hover or focus. Never put essential information only in a tooltip. (TooltipProvider, Tooltip, TooltipTrigger, TooltipContent)

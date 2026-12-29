@@ -15,14 +15,17 @@ export function Menu({
   options,
   onChange,
   align = "start",
+  disabled,
   className,
 }: {
   /** What is being chosen, for screen readers. */
   label: string;
   value: string;
-  options: { value: string; label: string }[];
+  /** `detail` is said beside the label in the list only, not on the button. */
+  options: { value: string; label: string; detail?: string }[];
   onChange: (value: string) => void;
   align?: "start" | "end";
+  disabled?: boolean;
   /** The button's look. */
   className?: string;
 }) {
@@ -30,6 +33,7 @@ export function Menu({
     <Select
       value={value}
       items={options}
+      disabled={disabled}
       onValueChange={(v) => v !== null && v !== value && onChange(v)}
     >
       <SelectTrigger
@@ -50,7 +54,7 @@ export function Menu({
         side="bottom"
         align={align}
         sideOffset={8}
-        className="min-w-52 rounded-xl! border-transparent! shadow-ui-lg [&>[data-slot=select-list]]:p-1.5"
+        className="anim-menu min-w-52 rounded-xl! border-transparent! shadow-ui-lg [&>[data-slot=select-list]]:max-h-(--available-height) [&>[data-slot=select-list]]:p-1.5"
       >
         {options.map((o) => (
           <SelectItem
@@ -58,7 +62,14 @@ export function Menu({
             value={o.value}
             className="h-11 rounded-lg pr-10 pl-3 text-base font-medium data-highlighted:bg-muted [&_[data-slot=select-item-indicator]]:right-3.5"
           >
-            {o.label}
+            {o.detail ? (
+              <>
+                <span className="min-w-18">{o.label}</span>
+                <span className="text-muted-foreground">{o.detail}</span>
+              </>
+            ) : (
+              o.label
+            )}
           </SelectItem>
         ))}
       </SelectContent>

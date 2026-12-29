@@ -16,11 +16,11 @@ layout (the calendar full screen, the course flow in a tray over it). How it loo
 | `components/event.tsx` | `EventText` (a class's code, section and time; on the phone, its code) and `Landing` (the splash when a section lands), shared by both calendars. |
 | `components/course-list.tsx` | `CourseList` (term select, search field, the term's courses a page at a time, loading and "Try again", each course on the schedule marked On schedule or Conflict). |
 | `components/become.ts` | Phone: `capture` the search page as a course is chosen, and `become`: the tapped row grown into the course's tray while the rest of the search fades. |
-| `components/menu.tsx` | `Menu`: one choice from a short list (the term, on both layouts). |
+| `components/menu.tsx` | `Menu`: one choice from a short list (the term, on both layouts; the week, on the wide one). |
 | `components/tray.tsx` | `Tray`: the course page, then one page per section choice, with live seats; on a phone, the tray's morph between them, and the short tray for a section tapped (Back, Next). `When` (a section's times as lines). A section that would meet another is marked Conflict. |
 | `components/status.tsx` | The status pills, `OnSchedule` and `Conflict`, and their round `Mark`. |
 | `components/round-button.tsx` | The round back / close button. |
-| `components/ui/` | The theme's primitives, on Base UI: `badge`, `button`, `icon`, `input`, `popover`, `scroll-area`, `select`, `tooltip`. |
+| `components/ui/` | The theme's primitives, on Base UI: `badge`, `button`, `icon`, `input`, `scroll-area`, `select`, `tooltip`. |
 | `courses.ts` | The catalogue for the UI: `offered` (the term's courses), `find(query)` (through `search.ts`), `title`, `warmSearch`, and the hooks `useCourse` (description) and `useSeats`. |
 | `plan.ts` | `View` and `Open`: the list, a course, a section choice (a draft `Entry` and the type being chosen). |
 | `events.ts` | The calendars' `WeekEvent`: `event()` (from a `Card` of `schedule.ts`), `place()` (where each sits in its day, on the hours given), `hourRows`. |

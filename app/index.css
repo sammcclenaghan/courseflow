@@ -286,6 +286,16 @@ html {
     translate: 0 110%;
   }
 }
+/* With anim-pop: a menu grows out of its button on the spring, solid early enough for the growth to show, and leaves as
+   quickly as any popup. */
+@utility anim-menu {
+  --pop-from: 0.8;
+  &[data-open] {
+    transition:
+      opacity var(--dur-press) ease,
+      scale var(--dur-spring) var(--ease-spring);
+  }
+}
 /* What moves without a tray (the search page, the header's field, a swiped week's dates) moves on the same spring. */
 @utility ease-spring {
   transition-duration: var(--dur-spring);

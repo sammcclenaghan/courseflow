@@ -3,6 +3,8 @@ import { fireEvent, render, screen, within } from "@testing-library/preact";
 import { describe, expect, it, vi } from "vitest";
 import {
   axis,
+  choices,
+  choose,
   classes,
   classNamed,
   cls,
@@ -39,19 +41,6 @@ function show(over: Partial<PhoneCalendarProps> = {}) {
 }
 
 const LECTURE = "CSC 110 Lecture A01, Monday 10:00–11:20 AM";
-
-/** Opens a menu by its button's name ("Term") and gives its choices. */
-async function choices(name: string) {
-  fireEvent.click(screen.getByRole("combobox", { name }));
-  await screen.findByRole("listbox");
-  return screen.getAllByRole("option");
-}
-/** Chooses as a keyboard does: jsdom has no pointer to press with. */
-function choose(option: HTMLElement) {
-  option.focus();
-  fireEvent.keyDown(option, { key: "Enter" });
-  fireEvent.click(option);
-}
 
 /** A finger dragged across the week from the middle of the screen. */
 function drag(dx: number, dy = 0, from: Element = screen.getByText("Mon")) {

@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from "@testing-library/preact";
+import { fireEvent, render, screen } from "@testing-library/preact";
 import { describe, expect, it, vi } from "vitest";
 import { Calendar, type CalendarProps } from "./calendar.tsx";
 import {
   axis,
+  choices,
+  choose,
   classes,
   classNamed,
   cls,
@@ -30,6 +32,9 @@ function show(over: Partial<CalendarProps> = {}) {
 
 const button = (name: string | RegExp) =>
   screen.getByRole<HTMLButtonElement>("button", { name });
+
+const weekMenu = () =>
+  screen.getByRole<HTMLButtonElement>("combobox", { name: "Week" });
 
 describe("the week", () => {
   it("draws each class on its day, at its time", () => {
@@ -102,12 +107,13 @@ describe("the week", () => {
     expect(screen.getByRole("heading").textContent).toBe("");
     expect(screen.getByText("Mon").parentElement?.textContent).toBe("Mon");
     expect(classes()).toEqual([]);
-    for (const name of ["Previous week", "Next week", "Weeks"]) {
-      expect(button(name).disabled).toBe(true);
-      fireEvent.click(button(name));
+    const steps = ["Previous week", "Next week"].map(button);
+    for (const b of [...steps, weekMenu()]) {
+      expect(b.disabled).toBe(true);
+      fireEvent.click(b);
     }
     expect(setWeek).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("listbox")).toBeNull();
   });
 });
 
@@ -171,20 +177,21 @@ describe("going to another week", () => {
     expect(setWeek).not.toHaveBeenCalled();
   });
 
-  it("picks any week of the term from Weeks, which then closes", async () => {
+  it("names the week on show, and picks any week of the term by its dates", async () => {
     const { setWeek } = show();
-    fireEvent.click(button("Weeks"));
-    const weeks = within(await screen.findByRole("dialog", { name: "Weeks" }));
-    expect(weeks.getAllByRole("button")).toHaveLength(14);
-    expect(weeks.getAllByRole("button")[0].textContent).toBe("Week 1");
-    expect(weeks.getAllByRole("button")[13].textContent).toBe("Week 14");
-    // The week on show is the current one.
+    expect(weekMenu().textContent).toBe("Week 2");
+    const weeks = await choices("Week");
+    expect(weeks).toHaveLength(14);
+    expect(weeks[0].textContent).toBe("Week 1Sep 7 – 11");
+    expect(weeks[13].textContent).toBe("Week 14Dec 7 – 11");
+    // The week on show is the chosen one.
     expect(
-      weeks.getAllByRole("button", { current: true }).map((b) => b.textContent),
-    ).toEqual(["Week 2"]);
-    fireEvent.click(weeks.getByRole("button", { name: /^Week 6/ }));
+      screen
+        .getAllByRole("option", { selected: true })
+        .map((o) => o.textContent),
+    ).toEqual(["Week 2Sep 14 – 18"]);
+    choose(weeks[5]);
     expect(setWeek).toHaveBeenCalledWith(5);
-    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });
 

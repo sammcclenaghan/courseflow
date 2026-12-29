@@ -347,7 +347,7 @@
   transition:
     opacity calc(var(--dur-overlay) * 0.6 + 60ms) ease,
     scale var(--dur-overlay) var(--curve-overlay);
-  &[data-starting-style], &[data-ending-style] { opacity: 0; scale: 0.96; }
+  &[data-starting-style], &[data-ending-style] { opacity: 0; scale: var(--pop-from, 0.96); }
 }
 
 /* Enter/exit for backdrops and things that only fade. */

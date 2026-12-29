@@ -121,7 +121,7 @@ Each color is a Tailwind color: `bg-*`, `text-*`, `border-*`, `ring-*`, `fill-*`
 | `surface-card` | Card fill, border, radius and shadow per the card style. |
 | `surface-input` | Field fill, border, hover and focus per the input style. |
 | `surface-popover` | Popup fill, border, radius and shadow. |
-| `anim-pop` | Popup enter/exit from the trigger (Base UI data attributes). |
+| `anim-pop` | Popup enter/exit from the trigger (Base UI data attributes), from `--pop-from` (0.96). |
 | `anim-dialog` | Dialog enter/exit. |
 | `anim-fade` | Backdrop fade. |
 | `anim-toggle` | Knob and indicator movement. |

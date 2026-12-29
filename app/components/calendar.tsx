@@ -1,5 +1,4 @@
 // The wide calendar: the week beside the sidebar, Monday to Friday, 8 AM – 8 PM or as long as the classes run.
-import { useState } from "preact/hooks";
 import { cn } from "../cn.ts";
 import { addDays, today as todayIs } from "../dates.ts";
 import {
@@ -12,45 +11,10 @@ import {
 import { DAYS, range, weekLabel } from "../format.ts";
 import { mondayOf, type Span } from "../weeks.ts";
 import { EventText, Landing } from "./event.tsx";
+import { Menu } from "./menu.tsx";
 import { Button } from "./ui/button.tsx";
 import { Icon } from "./ui/icon.tsx";
-import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip.tsx";
-
-/** Every week of the term at a glance; pick one to jump there. */
-function WeekGrid({
-  span,
-  week,
-  choose,
-}: {
-  span: Span;
-  week: number;
-  choose: (w: number) => void;
-}) {
-  return (
-    <div className="grid grid-cols-3 gap-1.5">
-      {Array.from({ length: span.weeks }, (_, w) => {
-        const mon = mondayOf(span, w);
-        return (
-          <button
-            type="button"
-            key={mon}
-            onClick={() => choose(w)}
-            aria-current={w === week || undefined}
-            className={cn(
-              "interactive focus-ring flex h-10 items-center justify-center rounded-lg px-3 text-base font-medium whitespace-nowrap",
-              w === week
-                ? "bg-background font-strong text-foreground shadow-ui-sm"
-                : "text-muted-foreground hover:bg-background/60 hover:text-foreground",
-            )}
-          >
-            Week {w + 1}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 export type CalendarProps = {
   /** The term's teaching weeks (weeks.ts), or null while they load: the grid stands empty, without dates. */
@@ -80,7 +44,6 @@ export function Calendar({
   adding,
   today = todayIs(),
 }: CalendarProps) {
-  const [weeksOpen, setWeeksOpen] = useState(false);
   const monday = span && mondayOf(span, week);
   const last = (span?.weeks ?? 1) - 1;
   const rows = hourRows(hours);
@@ -112,39 +75,24 @@ export function Calendar({
           >
             <Icon name="chevron-right" />
           </Button>
-          <Popover open={weeksOpen} onOpenChange={setWeeksOpen}>
-            <PopoverTrigger
-              render={
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  disabled={!span}
-                  className="rounded-pill font-strong"
-                />
-              }
-            >
-              <Icon name="grid" />
-              Weeks
-            </PopoverTrigger>
-            <PopoverContent
-              side="bottom"
-              align="end"
-              sideOffset={8}
-              aria-label="Weeks"
-              className="w-88 rounded-tray! border-transparent! bg-muted! p-2! shadow-ui-lg"
-            >
-              {span && (
-                <WeekGrid
-                  span={span}
-                  week={week}
-                  choose={(w) => {
-                    setWeek(w);
-                    setWeeksOpen(false);
-                  }}
-                />
-              )}
-            </PopoverContent>
-          </Popover>
+          {/* As wide for "Week 9" as for "Week 10", so the arrows beside it hold still. */}
+          <Menu
+            label="Week"
+            value={String(week)}
+            options={
+              span
+                ? Array.from({ length: span.weeks }, (_, w) => ({
+                    value: String(w),
+                    label: `Week ${w + 1}`,
+                    detail: weekLabel(mondayOf(span, w)),
+                  }))
+                : [{ value: String(week), label: "Week" }]
+            }
+            onChange={(w) => setWeek(Number(w))}
+            align="end"
+            disabled={!span}
+            className="min-w-32 rounded-pill! bg-muted! px-4 font-strong tabular-nums"
+          />
         </div>
       </header>
       {/* The week fills the window, down to where a 50-minute class still holds three lines, then scrolls; a small calendar gets the phone's 5rem an hour. */}
