@@ -340,7 +340,7 @@ export function PhoneCalendar({
               aria-hidden
               style={{
                 height: trayOpen
-                  ? "62dvh"
+                  ? "var(--tray-height)"
                   : "calc(1rem + env(safe-area-inset-bottom))",
               }}
             />

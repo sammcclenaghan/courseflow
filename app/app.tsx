@@ -1,5 +1,5 @@
 // The app: where the course flow is, which week is on show, and the preview, over the store's term and schedules.
-// Wide, a sidebar beside the calendar; under 640px, the phone layout.
+// Wide, a sidebar beside the calendar; under 768px, the phone layout.
 import { effect } from "@preact/signals";
 import { flushSync, useSyncExternalStore } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -51,8 +51,8 @@ import {
 import { PREVIEW, TONES } from "./tones.ts";
 import { mondayOf, startWeek } from "./weeks.ts";
 
-/** Below 640px wide the app is the phone layout: the calendar full screen, with the course flow in a tray over it. */
-export const PHONE = "(max-width: 639px)";
+/** Below 768px wide, where a sidebar would leave the week less room than a phone does, the app is the phone layout: the calendar full screen, with the course flow in a tray over it. */
+export const PHONE = "(max-width: 767px)";
 const usePhone = () =>
   useSyncExternalStore(
     (cb) => {
@@ -566,13 +566,14 @@ export function App() {
         >
           <CourseList {...listProps} />
         </section>
-        {/* Choosing a course happens in a tray over the calendar, as tall as it needs to be, so previews stay in sight. */}
+        {/* Choosing a course happens in a tray over the calendar, as tall as it needs to be, so previews stay in sight, and
+            no wider than a phone (by its sides, which become.ts moves). */}
         {view.page !== "list" && (
           <section
             ref={flowBox}
             tabIndex={-1}
             aria-label="Courses"
-            className="outline-none anim-tray fixed inset-x-[1rem] bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 isolate flex max-h-[62dvh] flex-col overflow-hidden rounded-tray bg-card text-card-foreground shadow-ui-lg"
+            className="outline-none anim-tray fixed inset-x-[max(1rem,50%-14rem)] bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 isolate flex max-h-(--tray-height) flex-col overflow-hidden rounded-tray bg-card text-card-foreground shadow-ui-lg"
           >
             {flow}
           </section>
@@ -589,8 +590,7 @@ export function App() {
         ref={flowBox}
         tabIndex={-1}
         aria-label="Courses"
-        style={{ width: 430 }}
-        className="relative flex w-[430px] shrink-0 flex-col overflow-hidden border-r-(length:--border-width) border-border outline-none"
+        className="relative flex w-[min(42%,430px)] shrink-0 flex-col overflow-hidden border-r-(length:--border-width) border-border outline-none"
       >
         {flow}
       </aside>

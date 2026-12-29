@@ -1,6 +1,6 @@
 # app/
 
-The Preact app: a sidebar for finding courses and choosing sections beside the week's calendar; under 640px, the phone
+The Preact app: a sidebar for finding courses and choosing sections beside the week's calendar; under 768px, the phone
 layout (the calendar full screen, the course flow in a tray over it). How it looks and moves is defined by
 [`GUI.md`](../GUI.md) and `gui/theme.css`; read GUI.md before changing any UI.
 

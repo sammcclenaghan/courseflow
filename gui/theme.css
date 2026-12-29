@@ -6,6 +6,8 @@
  * Put the .dark class on <html> for dark mode. Read GUI.md before building UI.
  */
 
+/* base/public/fonts/Allo.woff2 without what's never used (its ROND axis; weights outside 400–600), a quarter of the size:
+   uvx --from 'fonttools[woff]' fonttools varLib.instancer base/public/fonts/Allo.woff2 ROND=drop wght=400:600 --output public/fonts/allo.woff2 */
 @font-face { font-family: "Allo"; src: url("/fonts/allo.woff2") format("woff2"); font-display: swap; }
 
 :root {

@@ -51,7 +51,7 @@ export function Calendar({
   return (
     <main className="flex min-w-0 flex-1 flex-col">
       <header className="flex h-18 shrink-0 items-center justify-between gap-4 px-5">
-        <h1 className="text-title font-strong">
+        <h1 className="text-title font-strong whitespace-nowrap">
           {monday && weekLabel(monday)}
         </h1>
         <div className="flex items-center gap-2">

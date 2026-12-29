@@ -271,6 +271,10 @@ html {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* The most a phone's tray takes: 62% of the screen, or on its side, where that's too little to read, nearly all below the header. */
+:root {
+  --tray-height: max(62dvh, min(18rem, 100dvh - 5rem));
+}
 /* Phone trays rise from below the screen on the spring and drop away quickly, like Family's (Base UI sets the attributes). */
 @utility anim-tray {
   transition: translate var(--dur-spring) var(--ease-spring);
