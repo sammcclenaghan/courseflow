@@ -1,6 +1,4 @@
-// Phone: the calendar full screen, the course flow in a tray over it, small trays for choices.
-import { Dialog } from "@base-ui/react/dialog";
-import type { ComponentChildren } from "preact";
+// Phone: the calendar full screen, the course flow in a tray over it, a small menu for the term, and a row of weeks.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { cn } from "../cn.ts";
 import { addDays, formatDate, today as todayIs } from "../dates.ts";
@@ -15,40 +13,10 @@ import {
 import { DAYS, termName } from "../format.ts";
 import { mondayOf, type Span } from "../weeks.ts";
 import { EventText, Landing } from "./event.tsx";
-import { RoundButton } from "./round-button.tsx";
+import { Menu } from "./menu.tsx";
+import { Button } from "./ui/button.tsx";
 import { Icon } from "./ui/icon.tsx";
-import { wrapTab } from "./wrap-tab.ts";
 
-/** A Family-style tray: floats just inside the screen's edges, rises from below, dismissed by tapping outside. */
-function PhoneTray({
-  open,
-  onOpenChange,
-  label,
-  children,
-}: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  label: string;
-  children: ComponentChildren;
-}) {
-  return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="anim-fade fixed inset-0 z-50 bg-scrim" />
-        <Dialog.Popup
-          aria-label={label}
-          onKeyDown={wrapTab}
-          className="anim-tray fixed inset-x-[1rem] bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex flex-col gap-3 rounded-tray bg-card p-[1.5rem] text-card-foreground outline-none"
-        >
-          {children}
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
-
-const rem = () =>
-  parseFloat(getComputedStyle(document.documentElement).fontSize);
 /** A sliver between back-to-back classes. */
 const inset = (s: Place) => ({
   ...s,
@@ -78,14 +46,12 @@ export type PhoneCalendarProps = {
   open: (course: string, type: string) => void;
   /** A course is being added, so the classes already there aren't buttons for now. */
   adding: boolean;
-  openSearch: () => void;
-  /** The header's search field has become the page. */
+  /** The search page is up, over everything here. */
   searching: boolean;
+  /** The search button was tapped. */
+  openSearch: () => void;
   /** The course tray is up: leave room to scroll the evening past it. */
   trayOpen: boolean;
-  /** The search field, for the header, and the course list, for the search page under it. */
-  search: ComponentChildren;
-  list: ComponentChildren;
   /** Today, "YYYY-MM-DD": its column's name is marked. The real one by default. */
   today?: string;
 };
@@ -101,194 +67,112 @@ export function PhoneCalendar({
   events,
   open,
   adding,
-  openSearch,
   searching,
   trayOpen,
-  search,
-  list,
+  openSearch,
   today = todayIs(),
 }: PhoneCalendarProps) {
   const [weeksOpen, setWeeksOpen] = useState(false);
+  const strip = useRef<HTMLFieldSetElement>(null);
+  // The week on show stays in the middle of the row of weeks, however it was got to.
+  useEffect(() => {
+    const el = strip.current;
+    const at = el?.querySelector<HTMLElement>("[aria-current]");
+    if (el && at)
+      el.scrollLeft = at.offsetLeft - (el.clientWidth - at.offsetWidth) / 2;
+  }, [span, week]);
   const [dx, setDx] = useState(0);
   const swipe = useRef<{ x: number; y: number; t: number; on: boolean } | null>(
     null,
   );
   const swiped = useRef(false);
-  const scroller = useRef<HTMLDivElement>(null);
   const monday = span && mondayOf(span, week);
   const last = (span?.weeks ?? 1) - 1;
   // 7 AM on top, so mornings don't start against the edge, and on to 10 PM for evening classes.
   const day: [number, number] = [hours[0] - 60, Math.max(hours[1], 22 * 60)];
   const rows = hourRows(day);
-  const placed = place(events, 1, 0.5, day);
-  const first = day[0];
-  const previews = events.filter((e) => e.preview || e.pop !== undefined); // being chosen, or just added (so the pop is seen)
-  const previewed = previews.map((e) => e.key + (e.preview ? "p" : "c")).join();
-
-  // A section being previewed scrolls into the part of the calendar the tray leaves showing.
-  useEffect(() => {
-    const el = scroller.current;
-    let these = previews;
-    if (!el || !these.length) return;
-    const box = el.getBoundingClientRect();
-    // Where the tray will rest (not where its rise has got to): it sits at the bottom, as tall as it is.
-    const tray = document.querySelector<HTMLElement>(
-      'section[aria-label="Courses"]',
-    );
-    const room =
-      Math.min(
-        box.bottom,
-        tray
-          ? innerHeight -
-              parseFloat(getComputedStyle(tray).bottom) -
-              (+(tray.dataset.rest ?? 0) || tray.offsetHeight)
-          : box.bottom,
-      ) - box.top;
-    const px = (m: number) => ((m - first) / 60) * 5 * rem();
-    // Too tall to show at once: the step just chosen (the last type there is) is the one to see.
-    if (
-      px(Math.max(...these.map((e) => e.end))) -
-        px(Math.min(...these.map((e) => e.start))) >
-      room - 2 * rem()
-    ) {
-      const t = these.at(-1)?.type; // previews come in the order they're chosen
-      these = these.filter((e) => e.type === t);
-    }
-    const start = Math.min(...these.map((e) => e.start));
-    const end = Math.max(...these.map((e) => e.end));
-    if (px(start) < el.scrollTop || px(end) > el.scrollTop + room)
-      el.scrollTo({ top: px(start) - 2 * rem() }); // smoothly, unless motion is reduced (the scroller's class)
-  }, [previewed, first]);
-
+  const placed = place(events, 1, 0.4, day);
   return (
-    <main className="absolute inset-0 flex flex-col pt-[env(safe-area-inset-top)]">
-      {/* The week as the title, its dates beside it; search is a round button. In search the title folds away and the field takes its place. */}
+    <main
+      inert={searching}
+      className="absolute inset-0 flex flex-col pt-[env(safe-area-inset-top)]"
+    >
+      {/* One row, always the same: the term, which everything here follows, then the weeks and the search. */}
+      <header className="flex h-[3.5rem] shrink-0 items-center gap-2 px-[1rem]">
+        <Menu
+          label="Term"
+          value={term}
+          options={terms.map((t) => ({ value: t, label: termName(t) }))}
+          onChange={setTerm}
+          className="mr-auto h-[2.75rem] gap-1 rounded-lg! bg-transparent! px-0 font-strong"
+        />
+        <Button
+          variant="secondary"
+          size="lg"
+          disabled={!span}
+          aria-expanded={weeksOpen}
+          onClick={() => setWeeksOpen(!weeksOpen)}
+          className="rounded-pill font-strong"
+        >
+          <Icon name="grid" />
+          Weeks
+        </Button>
+        <Button
+          variant="secondary"
+          size="icon-lg"
+          aria-label="Find a course"
+          onClick={openSearch}
+          className="rounded-pill"
+        >
+          <Icon name="search" />
+        </Button>
+      </header>
+      {/* The term's weeks, in a row that makes the week below move down for it, and goes once one is
+          picked. */}
       <div
+        inert={!weeksOpen}
         className={cn(
-          "grid shrink-0 ease-sheet transition-[grid-template-rows,opacity]",
-          searching ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]",
+          "grid shrink-0 ease-spring transition-[grid-template-rows,opacity]",
+          weeksOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0",
         )}
       >
         <div className="overflow-hidden">
-          <header className="flex h-[3.5rem] items-center justify-between gap-3 px-5">
-            <button
-              type="button"
-              onClick={() => setWeeksOpen(true)}
-              className="interactive focus-ring -mx-1.5 flex min-w-0 items-baseline gap-2 rounded-lg px-1.5 py-1"
-            >
-              {span && (
-                <span
-                  key={`${term}-${week}`}
-                  className="anim-swap shrink-0 text-[1.125rem] leading-6 font-strong"
-                >
-                  {`Week ${week + 1}`}
-                </span>
-              )}
-              <span className="flex items-center gap-1 text-base whitespace-nowrap text-muted-foreground">
-                {termName(term)}
-                <Icon name="chevron-down" className="size-3.5" />
-              </span>
-            </button>
-            <span className="flex-1" />
-            <button
-              type="button"
-              aria-label="Find a course"
-              onClick={openSearch}
-              className="interactive focus-ring -mr-[0.625rem] flex size-[2.75rem] shrink-0 items-center justify-center rounded-pill"
-            >
-              <Icon name="search" className="size-[1.5rem]" />
-            </button>
-          </header>
-        </div>
-      </div>
-      {/* The field stays mounted (folded shut) so the button can focus it in the same tap, which is what brings up the iOS keyboard. */}
-      <div
-        className={cn(
-          "grid shrink-0 ease-sheet transition-[grid-template-rows,opacity]",
-          searching ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0",
-        )}
-      >
-        <div
-          className="overflow-hidden"
-          onScroll={(e) => {
-            e.currentTarget.scrollTop = 0;
-          }}
-        >
-          {search}
-        </div>
-      </div>
-      <PhoneTray open={weeksOpen} onOpenChange={setWeeksOpen} label="Weeks">
-        <div className="mb-[0.375rem] flex items-center justify-between">
-          <p className="text-[1.125rem] leading-6 font-strong">Weeks</p>
-          <RoundButton
-            icon="x"
-            label="Close"
-            onClick={() => setWeeksOpen(false)}
-          />
-        </div>
-        {/* The term, then its weeks: one place for both. */}
-        <div
-          role="radiogroup"
-          aria-label="Term"
-          className="flex gap-0.5 rounded-pill bg-muted p-[3px]"
-        >
-          {terms.map((t) => (
-            // biome-ignore lint/a11y/useSemanticElements: a segmented control of buttons; a native radio can't be drawn as one
-            <button
-              type="button"
-              key={t}
-              role="radio"
-              aria-checked={t === term}
-              onClick={() => setTerm(t)}
-              className={cn(
-                "interactive focus-ring h-8 flex-auto rounded-pill text-base font-medium whitespace-nowrap text-muted-foreground",
-                t === term &&
-                  "bg-background font-strong text-foreground shadow-ui-sm",
-              )}
-            >
-              {termName(t)}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-4 gap-2">
-          {Array.from({ length: span?.weeks ?? 0 }, (_, w) => {
-            const mon = span ? mondayOf(span, w) : "";
-            return (
-              <button
-                type="button"
-                key={mon}
-                onClick={() => {
-                  setWeek(w);
-                  setWeeksOpen(false);
-                }}
-                aria-current={w === week || undefined}
-                className={cn(
-                  "interactive focus-ring flex h-14 flex-col items-center justify-center rounded-lg bg-muted",
-                  w === week && "bg-primary text-primary-foreground",
-                )}
-              >
-                <span className="text-base leading-5 font-strong tabular-nums">
-                  {w + 1}
-                </span>
-                <span
+          <fieldset
+            ref={strip}
+            aria-label="Weeks"
+            className="relative flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain px-[1rem] pb-2 [scrollbar-width:none] motion-safe:scroll-smooth"
+          >
+            {Array.from({ length: span?.weeks ?? 0 }, (_, w) => {
+              const mon = span ? mondayOf(span, w) : "";
+              return (
+                <button
+                  type="button"
+                  key={mon}
+                  onClick={() => {
+                    setWeek(w);
+                    setWeeksOpen(false);
+                  }}
+                  aria-current={w === week || undefined}
                   className={cn(
-                    "text-axis leading-4 text-muted-foreground",
-                    w === week && "text-primary-foreground/70",
+                    "interactive focus-ring flex h-[2.75rem] shrink-0 flex-col items-center justify-center rounded-lg px-3 whitespace-nowrap text-muted-foreground tabular-nums -outline-offset-2",
+                    w === week && "bg-muted text-foreground",
                   )}
                 >
-                  {formatDate(mon, false)}
-                </span>
-              </button>
-            );
-          })}
+                  <span className="text-base leading-5 font-strong">
+                    Week {w + 1}
+                  </span>
+                  <span className="text-axis leading-4">
+                    {formatDate(mon, false)}
+                  </span>
+                </button>
+              );
+            })}
+          </fieldset>
         </div>
-      </PhoneTray>
-      <div className="relative min-h-0 flex-1">
+      </div>
+      <div className="relative min-h-0 flex-1 overflow-clip">
         <div
-          className={cn(
-            "absolute inset-0 flex touch-pan-y flex-col select-none ease-sheet transition-[opacity,translate]",
-            searching && "pointer-events-none translate-y-4 opacity-0",
-          )}
+          className="absolute inset-0 flex touch-pan-y flex-col select-none"
           onPointerDown={(e) => {
             swipe.current = {
               x: e.clientX,
@@ -350,7 +234,7 @@ export function PhoneCalendar({
                     }}
                     className={cn(
                       "anim-swap flex items-center gap-1 text-axis whitespace-nowrap",
-                      !dx && "transition-[translate,opacity] ease-sheet",
+                      !dx && "transition-[translate,opacity] ease-spring",
                     )}
                   >
                     <span
@@ -367,10 +251,7 @@ export function PhoneCalendar({
             })}
           </div>
           {/* A fixed 5rem an scrolling. */}
-          <div
-            ref={scroller}
-            className="event-type min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain motion-safe:scroll-smooth"
-          >
+          <div className="event-type min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain motion-safe:scroll-smooth">
             <div
               style={{ height: `${rows.length * 5}rem` }}
               className="relative grid grid-cols-[3rem_repeat(5,minmax(0,1fr))]"
@@ -417,7 +298,7 @@ export function PhoneCalendar({
                           />
                         ),
                     )}
-                    {placed[column].map(({ e, small, alone, text, style }) => {
+                    {placed[column].map(({ e, alone, text, style }) => {
                       const live = !adding && !e.preview;
                       return (
                         <button
@@ -440,11 +321,11 @@ export function PhoneCalendar({
                         >
                           <EventText
                             e={e}
-                            small={small}
+                            phone
                             width={text}
                             className={cn(
                               "py-[4px]",
-                              alone ? "px-[4px]" : "pl-[2px]",
+                              alone ? "px-[5px]" : "pl-[3px]",
                             )}
                           />
                         </button>
@@ -464,16 +345,6 @@ export function PhoneCalendar({
               }}
             />
           </div>
-        </div>
-        {/* The search page: the course list, under the field. */}
-        <div
-          aria-hidden={!searching}
-          className={cn(
-            "absolute inset-0 flex flex-col bg-background ease-sheet transition-[opacity,translate,visibility]",
-            !searching && "invisible translate-y-4 opacity-0",
-          )}
-        >
-          {list}
         </div>
       </div>
     </main>

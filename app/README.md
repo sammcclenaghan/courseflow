@@ -12,10 +12,12 @@ layout (the calendar full screen, the course flow in a tray over it). How it loo
 | `index.css` | Tailwind, the theme, and the app's own utilities: `event` (a class's colours), `event-text`, the tray, swap, pop and landing animations. |
 | `app.tsx` | `App`: where the flow is (`View`), the week on show, the preview and the landing pop, over the store's term and schedules; the flow's rules (`go`, `commit`, `remove`); where focus goes as the flow's pages change, Esc and ⌘K; `Live` (what screen readers hear, from `announce.ts`) and `Pill` (Try again, storage refused); laid out wide or phone. |
 | `components/calendar.tsx` | `Calendar`: the wide week, with the week header and the Weeks popover. Plain props (`CalendarProps`). |
-| `components/phone-calendar.tsx` | `PhoneCalendar`: the phone week, swiped between weeks, with the Weeks tray (term and week), the search page and the term picker. Plain props (`PhoneCalendarProps`). |
-| `components/event.tsx` | `EventText` (a class's code, section and time) and `Landing` (the splash when a section lands), shared by both calendars. |
-| `components/course-list.tsx` | `CourseList` (term select, search field, the term's courses a page at a time, loading and "Try again", each course on the schedule marked On schedule or Conflict; on a phone its `part`s are placed by the phone calendar). |
-| `components/tray.tsx` | `Tray`: the course page, then one page per section choice, with live seats; on a phone, the tray's morph between them. `When` (a section's times as lines). A section that would meet another is marked Conflict. |
+| `components/phone-calendar.tsx` | `PhoneCalendar`: the phone week, swiped between weeks, with a one-row header (the term, Weeks, which opens a row of them under it, and the search button). Plain props (`PhoneCalendarProps`). |
+| `components/event.tsx` | `EventText` (a class's code, section and time; on the phone, its code) and `Landing` (the splash when a section lands), shared by both calendars. |
+| `components/course-list.tsx` | `CourseList` (term select, search field, the term's courses a page at a time, loading and "Try again", each course on the schedule marked On schedule or Conflict). |
+| `components/become.ts` | Phone: `capture` the search page as a course is chosen, and `become`: the tapped row grown into the course's tray while the rest of the search fades. |
+| `components/menu.tsx` | `Menu`: one choice from a short list (the term, on both layouts). |
+| `components/tray.tsx` | `Tray`: the course page, then one page per section choice, with live seats; on a phone, the tray's morph between them, and the short tray for a section tapped (Back, Next). `When` (a section's times as lines). A section that would meet another is marked Conflict. |
 | `components/status.tsx` | The status pills, `OnSchedule` and `Conflict`, and their round `Mark`. |
 | `components/round-button.tsx` | The round back / close button. |
 | `components/ui/` | The theme's primitives, on Base UI: `badge`, `button`, `icon`, `input`, `popover`, `scroll-area`, `select`, `tooltip`. |
@@ -59,7 +61,7 @@ layout (the calendar full screen, the course flow in a tray over it). How it loo
 - **Focus** follows the flow: a page that opens takes it (the sidebar, or the phone's tray), and closing gives it
   back to what opened the flow (a class on the week, the search field). `app.tsx` does this once.
 - **Motion** comes from the theme's tokens and `index.css`'s utilities (`anim-swap`, `anim-morph`, `anim-tray`,
-  `anim-land`, `ease-sheet`); reduced motion is handled there.
+  `anim-land`, `ease-spring`); reduced motion is handled there.
 
 ## What the week shows
 
@@ -80,8 +82,8 @@ and otherwise on the first week that starts on a day of classes (`startWeek`), s
   later; the phone adds an hour above and runs to 10 PM at least.
 - **Saved picks that are gone**: `picked()` returns only sections still offered, so a stale pick is treated as missing
   and a course with no sections this term as not offered.
-- **Seats** come from `seats.ts` by term and course; "unknown" draws nothing. A waitlist shows first; a section with
-  one can still be chosen.
+- **Seats** come from `seats.ts` by term and course; "unknown" draws nothing. Each section says its seats and its
+  waitlist; while anyone waits, open seats are "held" for them. A full or waitlisted section can still be chosen.
 - **Conflicts** aren't drawn on the week: classes at the same time lie side by side. A conflict is a pair of
   sections that ever meet at once (`conflicts()` in `schedule.ts`, exact to the minute and the date). Both sections
   say Conflict in the picker, and their courses say it in the list.

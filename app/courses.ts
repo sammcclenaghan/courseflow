@@ -66,12 +66,15 @@ export function useCourse(code: string): Course | null | undefined {
 }
 
 /**
- * A course's live seats by CRN, or undefined while they load and when they can't be had: draw nothing then. Asked again
+ * A course's live seats by CRN: undefined while they load, "unknown" when they can't be had (draw nothing). Asked again
  * each minute the page is in view and whenever it comes back into view, so a tray left open never shows old numbers as
  * current; seats.ts keeps an answer for that minute, so this is one request a minute at most.
  */
-export function useSeats(term: string, code: string): CourseSeats | undefined {
-  const [seats, setSeats] = useState<{ key: string; seats: CourseSeats }>();
+export function useSeats(term: string, code: string) {
+  const [seats, setSeats] = useState<{
+    key: string;
+    seats: CourseSeats | "unknown";
+  }>();
   const key = `${term} ${code}`;
   useEffect(() => {
     let live = true;
@@ -81,7 +84,7 @@ export function useSeats(term: string, code: string): CourseSeats | undefined {
       loadSeats(term, code).then((found) => {
         // Unknown now: the numbers from before are of no known age, so they go.
         if (!live) return;
-        setSeats(found === "unknown" ? undefined : { key, seats: found });
+        setSeats({ key, seats: found });
         // Stale numbers came at once, with newer ones on their way: fetch those, once. If they're stale again (Banner
         // is slow, or down), the minute's turn is soon enough.
         const stale = found !== "unknown" && found.stale === true;

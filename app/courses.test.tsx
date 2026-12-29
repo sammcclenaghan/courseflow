@@ -52,7 +52,7 @@ describe("useSeats", () => {
     answer = () => new Response(null, { status: 502 });
     await pass(60_000);
     expect(fetch).toHaveBeenCalledTimes(3);
-    expect(result.current).toBeUndefined();
+    expect(result.current).toBe("unknown");
   });
 
   it("fetches the newer numbers a few seconds after stale ones, once, then waits its minute", async () => {
@@ -61,7 +61,7 @@ describe("useSeats", () => {
     vi.stubGlobal("fetch", fetch);
     const { result } = renderHook(() => useSeats("202701", "PHYS111"));
     await settle();
-    expect(result.current?.sections["20744"].seats).toBe(27);
+    expect(result.current).toEqual({ ...seats(27), stale: true });
 
     // Banner hasn't answered the worker yet: stale again, and it isn't asked a third time.
     await pass(5_000);

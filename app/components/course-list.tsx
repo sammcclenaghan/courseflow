@@ -7,18 +7,12 @@ import { find, offered, warmSearch } from "../courses.ts";
 import { loadCourse } from "../data.ts";
 import { termName } from "../format.ts";
 import type { Entry } from "../schedule.ts";
+import { Menu } from "./menu.tsx";
 import { Conflict, OnSchedule } from "./status.tsx";
 import { Button } from "./ui/button.tsx";
 import { Icon } from "./ui/icon.tsx";
 import { Input } from "./ui/input.tsx";
 import { ScrollArea } from "./ui/scroll-area.tsx";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "./ui/select.tsx";
 
 /** The loading list's rows: how wide each one's title is, in % of the row. */
 const SKELETON = [58, 72, 46, 64, 80, 52, 68];
@@ -38,9 +32,6 @@ export function CourseList({
   setQuery,
   phone,
   input,
-  searching,
-  part,
-  onSearch,
   onClose,
   open,
 }: {
@@ -55,14 +46,10 @@ export function CourseList({
   retry: () => void;
   /** The courses with a conflict this term: marked so, in place of On schedule. */
   conflicts: Set<string>;
-  searching?: boolean;
-  /** Phone: the field sits in the calendar's header, the list is the search page under it. */
-  part?: "field" | "list";
   query: string;
   setQuery: (q: string) => void;
   phone: boolean;
   input: RefObject<HTMLInputElement | null>;
-  onSearch: () => void;
   onClose: () => void;
   open: (code: string) => void;
 }) {
@@ -84,38 +71,15 @@ export function CourseList({
     return () => seen.disconnect();
   }, [of, shown.length]);
 
-  const termSelect = terms.length > 0 && (
-    <Select
+  const termMenu = terms.length > 0 && (
+    <Menu
+      label="Term"
       value={term}
-      items={terms.map((t) => ({ value: t, label: termName(t) }))}
-      onValueChange={(v) => v && setTerm(v)}
-    >
-      <SelectTrigger
-        size="lg"
-        aria-label="Term"
-        className="focus-ring min-w-0 gap-1.5 rounded-pill! border-transparent! bg-muted! px-4 font-strong shadow-none! [&>[data-slot=select-icon]]:hidden"
-      >
-        <SelectValue />
-        <Icon name="chevron-down" className="size-3.5 text-muted-foreground" />
-      </SelectTrigger>
-      {/* Family-style menu: a roomy white card with one row per term. */}
-      <SelectContent
-        side="bottom"
-        align="end"
-        sideOffset={8}
-        className="min-w-52 rounded-xl! border-transparent! shadow-ui-lg [&>[data-slot=select-list]]:p-1.5"
-      >
-        {terms.map((t) => (
-          <SelectItem
-            key={t}
-            value={t}
-            className="h-11 rounded-lg pr-10 pl-3 text-base font-medium data-highlighted:bg-muted [&_[data-slot=select-item-indicator]]:right-3.5"
-          >
-            {termName(t)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      options={terms.map((t) => ({ value: t, label: termName(t) }))}
+      onChange={setTerm}
+      align="end"
+      className="rounded-pill! bg-muted! px-4 font-strong"
+    />
   );
   const search = (
     <div className="group relative w-full">
@@ -131,10 +95,7 @@ export function CourseList({
         value={query}
         disabled={!courses.length}
         enterKeyHint="go"
-        onFocus={() => {
-          warmSearch();
-          onSearch();
-        }}
+        onFocus={() => warmSearch()}
         onInput={(e) => setQuery(e.currentTarget.value)}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
@@ -148,7 +109,9 @@ export function CourseList({
         }}
         className={cn(
           "peer h-control-lg rounded-lg! border-transparent! bg-muted! pr-10 pl-10 text-base focus:border-input! focus:bg-background! [&::-webkit-search-cancel-button]:hidden",
-          searching && "border-input! bg-background!", // phone: the search page's field stays lit while the keyboard is down
+          // Phone: the same soft pill whether or not it's being typed in.
+          phone &&
+            "rounded-pill! focus:border-transparent! focus:bg-muted! focus:shadow-none!",
         )}
       />
       {query && (
@@ -172,19 +135,22 @@ export function CourseList({
           <button
             type="button"
             key={k}
+            data-course={k}
             onClick={() => open(k)}
             // Its description is on its way by the time the press lands.
             onPointerEnter={() => loadCourse(k).catch(() => {})}
             className="interactive focus-ring flex flex-col rounded-lg px-3 py-3.5 text-left hover:bg-accent"
           >
             <span className="flex h-6 items-center justify-between gap-2">
-              <span className="text-base leading-6 font-strong">
+              <span data-word className="text-base leading-6 font-strong">
                 {displayCode(k)}
               </span>
               {added.some((a) => a.code === k) &&
                 (conflicts.has(k) ? <Conflict /> : <OnSchedule />)}
             </span>
-            <span className="text-base leading-6">{name}</span>
+            <span data-word className="text-base leading-6">
+              {name}
+            </span>
           </button>
         ))}
         {shown.length < found.length && <div ref={more} className="h-px" />}
@@ -237,37 +203,29 @@ export function CourseList({
     </ScrollArea>
   );
 
-  if (part === "list") return list;
-  if (part === "field")
+  // On the phone's search page the field leads: the term is in the calendar's header.
+  if (phone)
     return (
-      // Cancel slides in beside the field when it becomes the search page.
-      <div className="flex shrink-0 items-center px-3.5 pt-1 pb-2">
-        {search}
-        <div
-          className={cn(
-            "grid shrink-0 ease-sheet transition-[grid-template-columns,opacity]",
-            searching ? "grid-cols-[1fr]" : "grid-cols-[0fr] opacity-0",
-          )}
-        >
-          <div className="overflow-hidden">
-            <button
-              type="button"
-              tabIndex={searching ? 0 : -1}
-              onClick={onClose}
-              className="interactive focus-ring ml-1 h-control-lg rounded-lg px-2 text-base font-medium whitespace-nowrap"
-            >
-              Cancel
-            </button>
-          </div>
+      <>
+        <div className="flex h-[3.5rem] shrink-0 items-center gap-1 px-[1rem]">
+          {search}
+          <button
+            type="button"
+            onClick={onClose}
+            className="interactive focus-ring -mr-1 h-control-lg shrink-0 rounded-lg px-2 text-base font-medium"
+          >
+            Cancel
+          </button>
         </div>
-      </div>
+        {list}
+      </>
     );
 
   return (
     <>
       <div className="flex h-18 shrink-0 items-center justify-between gap-3 px-5">
         <h1 className="text-title font-strong">Courses</h1>
-        {termSelect}
+        {termMenu}
       </div>
       <div className="box-content flex h-14 shrink-0 items-end px-5 pt-px">
         {search}

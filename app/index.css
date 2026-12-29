@@ -15,7 +15,7 @@
 }
 /* What a class says, in the same order on every card: its code, then its section and time (a small card on top of another leaves
    the time to it). What doesn't fit goes from the end: the end time first, whose place the card's bottom edge takes. The type is
-   one size across the whole calendar (smaller on a small one, never per card). */
+   one size across the whole calendar, but for the narrowest cards. */
 @utility event-type {
   container: calendar / inline-size;
   --code: 13px;
@@ -69,14 +69,30 @@
       flex-basis: 100%;
     }
   }
+  /* A small calendar's cards are narrow: the code takes two lines (ECON, 103), so it can be large enough to read, and the
+     time is only its start; the card's own length says when it ends. */
   @container calendar (width < 800px) {
-    --code: 11px;
-    --meta: 11px;
-    --line: 14px;
-    letter-spacing: -0.035em;
-    font-variant-numeric: normal;
+    --code: 15px;
+    --meta: 12px;
+    --line: 18px;
+    letter-spacing: -0.02em;
     & b {
-      font-weight: 550;
+      font-weight: 500;
+    }
+    @container (width < 96px) {
+      & b > span {
+        display: block;
+      }
+      & .event-time > :last-child {
+        display: none;
+      }
+    }
+    /* Half a phone's column, beside a class it overlaps: a whole MATH has to fit, on the smallest phone too. */
+    @container (width < 44px) {
+      --code: clamp(8.5px, 31cqw, 12px);
+      --meta: 11px;
+      --line: 14px;
+      letter-spacing: -0.04em;
     }
   }
 }
@@ -102,14 +118,6 @@
 @theme inline {
   --color-preview: var(--preview);
 }
-/* What dims the page behind a phone tray: dark in the dark too (the foreground there is white). */
-@utility bg-scrim {
-  background-color: oklch(0.15 0 0 / 0.3);
-  &:is(.dark *) {
-    background-color: oklch(0 0 0 / 0.55);
-  }
-}
-
 /* One text size everywhere (15px), components included: hierarchy comes from weight and colour. */
 :root {
   --size-xs: var(--size-base);
@@ -151,12 +159,6 @@ body,
 /* Family's trays move on a spring: quick, then settled, near-critically damped, so no visible overshoot (measured from
    its videos: ~90% there at 145ms, at rest by 250ms). */
 :root {
-  --curve-sheet: cubic-bezier(
-    0.32,
-    0.72,
-    0,
-    1
-  ); /* a sheet's rise: fast off the mark, long to settle */
   --ease-spring: linear(
     0,
     0.025,
@@ -240,6 +242,29 @@ body,
 [data-ghost] * {
   animation: none; /* unlayered, so it outranks the utilities */
 }
+/* While a course's row becomes its tray (become.ts), all but its code and name fades in once there's room: what's
+   there, and what arrives on the way (the description), which needs no ghost of the tray without it. */
+@keyframes become-in {
+  from {
+    opacity: 0;
+  }
+}
+[data-becoming] [data-title] ~ *,
+[data-becoming] > [data-footer],
+[data-becoming] [data-close] {
+  animation: become-in calc(var(--dur-spring) * 0.75) var(--ease-spring)
+    calc(var(--dur-spring) * 0.25) backwards;
+}
+[data-becoming] > [data-ghost],
+[data-becoming] [data-slot="scroll-area-scrollbar"] {
+  visibility: hidden; /* nor a scrollbar, for want of room it's about to have */
+}
+[data-becoming] > :has(> [data-slot="scroll-area-viewport"]) {
+  min-height: 4.25rem; /* the foot's button waits below until there's room: the words come first */
+}
+[data-becoming] [data-slot="scroll-area-viewport"] {
+  mask-image: none; /* the tray's fade at its foot would take the name with it */
+}
 
 /* Phone: no grey flash on tap (press feedback comes from interactive's scale). */
 html {
@@ -261,10 +286,10 @@ html {
     translate: 0 110%;
   }
 }
-/* The phone sheet's height and the calendar above it move on the same curve. */
-@utility ease-sheet {
-  transition-duration: calc(var(--dur-overlay) * 1.75);
-  transition-timing-function: var(--curve-sheet);
+/* What moves without a tray (the search page, the header's field, a swiped week's dates) moves on the same spring. */
+@utility ease-spring {
+  transition-duration: var(--dur-spring);
+  transition-timing-function: var(--ease-spring);
 }
 
 /* Sections just put on the schedule land like a colour in Family's picker (family-color-picker.vercel.app; its timings, from

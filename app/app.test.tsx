@@ -82,10 +82,10 @@ describe("App", () => {
     expect(
       screen.getByRole("heading", { name: "ASTR 102: Exploring the Cosmos" }),
     ).toBeTruthy();
-    // One pill offers to change the class that was pressed; the section picker is one step away.
+    // The section picker is one step away.
     const side = within(screen.getByRole("complementary", { name: "Courses" }));
     await act(async () => {
-      fireEvent.click(side.getByRole("button", { name: "Change lecture" }));
+      fireEvent.click(side.getByRole("button", { name: /^Change lecture$/ }));
     });
     const a02 = side
       .getAllByRole("button")

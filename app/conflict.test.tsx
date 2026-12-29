@@ -44,6 +44,7 @@ beforeEach(() => {
   // jsdom lays nothing out: it can't scroll, and nothing animates.
   Element.prototype.scrollIntoView = vi.fn();
   Element.prototype.scrollTo = () => {};
+  Element.prototype.getAnimations = () => [];
   Element.prototype.animate = () =>
     ({ finished: Promise.resolve(), cancel() {} }) as unknown as Animation;
 });
@@ -131,6 +132,62 @@ describe("the picker", () => {
     expect(row("CSC 110").textContent).not.toContain("Conflict");
   });
 
+  it("offers to change the class pressed, or the one with another choice when that has none", async () => {
+    show([MATH, PHYS, CSC]);
+    await press(
+      screen.getAllByRole("button", { name: /^MATH 100 Tutorial / })[0],
+    );
+    expect(
+      sidebar().getByRole("button", { name: "Change tutorial" }),
+    ).toBeTruthy();
+    await press(
+      screen.getAllByRole("button", { name: /^PHYS 110 Lecture / })[0],
+    );
+    expect(
+      sidebar().getByRole("button", { name: "Change lecture" }),
+    ).toBeTruthy();
+    // CSC 110's lecture is the only one it has here.
+    await press(
+      screen.getAllByRole("button", { name: /^CSC 110 Lecture / })[0],
+    );
+    await press(sidebar().getByRole("button", { name: "Change lab" }));
+    expect(
+      sidebar().getByRole("heading", { name: /CSC 110\s*lab/ }),
+    ).toBeTruthy();
+  });
+
+  it("still offers the class being changed after Back, and after the change", async () => {
+    show([PHYS]);
+    const other = screen.getAllByRole("button", {
+      name: /^PHYS 110 (?!Lecture)/,
+    })[0];
+    const type = other.ariaLabel?.match(/110 (\w+)/)?.[1].toLowerCase();
+    await press(other);
+    await press(sidebar().getByRole("button", { name: `Change ${type}` }));
+    await press(sidebar().getByRole("button", { name: "Back" }));
+    await press(sidebar().getByRole("button", { name: `Change ${type}` }));
+    await press(
+      sidebar()
+        .getAllByRole("button")
+        .filter((b) => b.dataset.crn)[0],
+    );
+    expect(
+      sidebar().getByRole("button", { name: `Change ${type}` }),
+    ).toBeTruthy();
+  });
+
+  it("asks on the card for what the course still needs, even with one to choose from", async () => {
+    // MATH 100 with its lecture alone, and only one tutorial left in the catalogue.
+    const one = SECTIONS.MATH100.filter((s) => s.number !== "T03");
+    show([{ ...MATH, crns: ["12030"] }]);
+    await act(async () => {
+      sections.value = { "202609": { ...SECTIONS, MATH100: one } };
+    });
+    await press(row("MATH 100"));
+    await press(sidebar().getByRole("button", { name: "Choose a tutorial" }));
+    expect(option("T02")).toBeTruthy();
+  });
+
   it("marks a lecture of another course at the same time", async () => {
     show([MATH, PHYS, CSC]);
     await press(
@@ -144,5 +201,145 @@ describe("the picker", () => {
     expect(option("A02").getAttribute("aria-description")).toBe(
       "Overlaps CSC 110 Lecture A01, Tuesday 9:30–10:20 AM",
     );
+  });
+});
+
+describe("a section's seats", () => {
+  it("says the seats and the waitlist of each, and that open seats are held while anyone waits", async () => {
+    show([CSC]);
+    const labs = SECTIONS.CSC110.filter((s) => s.type === "Lab");
+    const third = { ...labs[1], crn: "99999", number: "B99" };
+    await act(async () => {
+      sections.value = {
+        "202609": { ...SECTIONS, CSC110: [...SECTIONS.CSC110, third] },
+      };
+    });
+    const crns = [...labs, third].map((s) => s.crn);
+    const counts = [
+      { seats: 27, waitlist: 0, waitlistCapacity: 25 },
+      { seats: 2, waitlist: 5, waitlistCapacity: 25 },
+      { seats: 0, waitlist: 0, waitlistCapacity: 0 },
+    ];
+    vi.stubGlobal("fetch", async (url: string) =>
+      url.startsWith("/api/seats/")
+        ? Response.json({
+            fetchedAt: "2026-09-01T17:00:00.000Z",
+            sections: Object.fromEntries(
+              crns.map((crn, i) => [crn, { capacity: 30, ...counts[i % 3] }]),
+            ),
+          })
+        : new Response(null, { status: 404 }),
+    );
+    await press(screen.getAllByRole("button", { name: /^CSC 110 Lab / })[0]);
+    await press(sidebar().getByRole("button", { name: "Change lab" }));
+    const row = (i: number) =>
+      document.querySelector(`[data-crn="${crns[i]}"]`)?.textContent;
+    await waitFor(() => expect(row(0)).toContain("27 seats left0 waiting"));
+    expect(row(1)).toContain("2 seats held5 waiting");
+    expect(row(2)).toContain("FullNo waitlist");
+  });
+});
+
+describe("the phone's search", () => {
+  const field = () =>
+    screen.getByLabelText<HTMLInputElement>("Find a course", {
+      selector: "input",
+    });
+  const page = () => field().closest("section");
+  const button = () =>
+    within(screen.getByRole("banner")).getByRole("button", {
+      name: "Find a course",
+    });
+  const result = (code: string) => {
+    const found = document.querySelector(`[data-course="${code}"]`);
+    if (!found) throw new Error(`no ${code} in the results`);
+    return found;
+  };
+  const search = async (query: string) => {
+    await press(button());
+    await act(async () => {
+      fireEvent.input(field(), { target: { value: query } });
+    });
+  };
+
+  it("comes up with its field ready to type in, and goes with Cancel", async () => {
+    show([CSC], true);
+    expect(page()?.ariaHidden).toBe("true");
+    // In the click itself, not after it: iOS brings the keyboard up for nothing less.
+    fireEvent.click(button());
+    expect(document.activeElement).toBe(field());
+    expect(page()?.ariaHidden).toBe("false");
+    await press(screen.getByRole("button", { name: "Cancel" }));
+    expect(page()?.ariaHidden).toBe("true");
+    expect(document.activeElement).not.toBe(field());
+  });
+
+  it("makes the course's tray out of its row, and leaves the field empty", async () => {
+    show([CSC], true);
+    await search("math");
+    await press(result("MATH100"));
+    const course = screen.getByRole("region", { name: "Courses" });
+    expect(within(course).getByText("MATH 100")).toBeTruthy();
+    // The picture of the search it came from is gone, and the search with it.
+    expect(document.querySelectorAll("section")).toHaveLength(2);
+    expect(page()?.ariaHidden).toBe("true");
+    expect(field().value).toBe("");
+  });
+
+  it("keeps a course just added when Add to schedule is tapped twice", async () => {
+    show([], true);
+    await act(async () => {
+      sections.value = {
+        "202609": {
+          ...SECTIONS,
+          MATH100: SECTIONS.MATH100.filter((s) => s.number !== "T03"),
+        },
+      };
+    });
+    await search("math");
+    await press(result("MATH100"));
+    // Remove takes the place of Add: nothing in this course is left to choose.
+    await press(screen.getByRole("button", { name: "Add to schedule" }));
+    await press(screen.getByRole("button", { name: "Remove" }));
+    expect(picks.value["202609"].map((e) => e.code)).toEqual(["MATH100"]);
+    const later = performance.now() + 600;
+    vi.spyOn(performance, "now").mockReturnValue(later);
+    await press(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(picks.value["202609"]).toEqual([]));
+    vi.restoreAllMocks();
+  });
+
+  it("previews a section tapped in the list, goes back to the list at that section, and adds only from there", async () => {
+    show([], true);
+    await search("math");
+    await press(result("MATH100"));
+    await press(screen.getByRole("button", { name: "Choose sections" }));
+    const tray = within(screen.getByRole("region", { name: "Courses" }));
+    const previewed = () =>
+      screen.queryByRole("button", { name: /^MATH 100 Tutorial T03/ });
+    const t03 = () => tray.getByRole("button", { name: /^T03/ });
+    expect(tray.queryByRole("button", { name: "Add to schedule" })).toBeNull();
+    await press(t03());
+    expect(tray.getByRole("heading").textContent).toBe("Tutorial T03");
+    expect(previewed()).toBeTruthy();
+    await press(tray.getByRole("button", { name: "Back" }));
+    expect(document.activeElement).toBe(t03());
+    expect(previewed()).toBeNull();
+    expect(picks.value["202609"]).toEqual([]);
+    await press(t03());
+    await press(tray.getByRole("button", { name: "Add to schedule" }));
+    expect(picks.value["202609"][0].crns.sort()).toEqual(["12030", "12037"]);
+  });
+
+  it("puts the course away when it comes up again", async () => {
+    show([CSC], true);
+    await search("math");
+    await press(result("MATH100"));
+    await press(button());
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Courses" })).toBeNull(),
+    );
+    expect(page()?.ariaHidden).toBe("false");
+    expect(document.activeElement).toBe(field());
   });
 });

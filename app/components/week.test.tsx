@@ -51,11 +51,9 @@ const phone = (week: number) =>
       term="202609"
       terms={["202609"]}
       setTerm={vi.fn()}
-      openSearch={vi.fn()}
       searching={false}
       trayOpen={false}
-      search={null}
-      list={null}
+      openSearch={vi.fn()}
     />,
   );
 

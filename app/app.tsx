@@ -1,12 +1,13 @@
 // The app: where the course flow is, which week is on show, and the preview, over the store's term and schedules.
 // Wide, a sidebar beside the calendar; under 640px, the phone layout.
 import { effect } from "@preact/signals";
-import { useSyncExternalStore } from "preact/compat";
+import { flushSync, useSyncExternalStore } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { displayCode } from "../catalog/codes.ts";
 import type { Section } from "../catalog/terms.ts";
 import { announce, type Moment } from "./announce.ts";
 import { cn } from "./cn.ts";
+import { become, capture, type Page } from "./components/become.ts";
 import { Calendar } from "./components/calendar.tsx";
 import { CourseList } from "./components/course-list.tsx";
 import { PhoneCalendar } from "./components/phone-calendar.tsx";
@@ -195,10 +196,20 @@ export function App() {
     const to = back?.isConnected ? back : box;
     (to as HTMLElement | null)?.focus({ preventScroll: true });
   }, [at]);
+  // Phone: a course chosen in the search is shown in a tray made out of its row (before the paint, so the page
+  // is never seen to go).
+  const searchPage = useRef<HTMLElement>(null);
+  const captured = useRef<Page | null>(null);
+  const trayOpen = phone && view.page !== "list";
+  useLayoutEffect(() => {
+    if (trayOpen && captured.current && flowBox.current)
+      become(flowBox.current, captured.current);
+    captured.current = null;
+  }, [trayOpen]);
   const [query, setQuery] = useState(""); // kept here so it survives a trip to a course and back
   const searchInput = useRef<HTMLInputElement>(null);
   const [toldUnsaved, setToldUnsaved] = useState(false);
-  const [searching, setSearching] = useState(false); // phone: the header's search field has become the page
+  const [searching, setSearching] = useState(false); // phone: the search page is up
   // The sections just put on the schedule pop from grey into their colour, once.
   const [pop, setPop] = useState<{ code: string; sections: string[] } | null>(
     null,
@@ -209,7 +220,7 @@ export function App() {
     return () => clearTimeout(t);
   }, [pop]);
   /**
-   * Put a course on term `to`'s schedule with its chosen sections, and show its page (now with Change sections and
+   * Put a course on term `to`'s schedule with its chosen sections, and show its page (now with its sections and
    * Remove). Moving (`from` another term) takes it off that term and keeps its colour if it's free.
    */
   function commit(entry: Entry, from?: string, to = term) {
@@ -221,7 +232,7 @@ export function App() {
         .filter((s) => entry.crns.includes(s.crn) && !had?.crns.includes(s.crn))
         .map((s) => s.number),
     });
-    setView({ page: "course", code: entry.code });
+    setView({ page: "course", code: entry.code, type: changing });
   }
   /**
    * On through a course's choices, from the one just made (`type`; none to start): whatever is no choice is filled
@@ -254,6 +265,8 @@ export function App() {
     setView(v);
   };
   const picking = view.page === "pick" ? view : null;
+  // The section type being changed: the course page it goes back to still offers that one.
+  const changing = picking?.editing ? picking.type : undefined;
   const monday = span && mondayOf(span, week);
   /** A course's classes in the week on show. */
   const cards = (entry: Entry) =>
@@ -349,9 +362,22 @@ export function App() {
       },
     ).finished.then(then);
   };
+  /** Phone: puts the search page away. */
+  const closeSearch = () => {
+    setQuery("");
+    searchInput.current?.blur();
+    setSearching(false);
+  };
+  /** Phone: brings the search page up. Its field is focused within the tap itself, or iOS keeps the keyboard down. */
+  const openSearch = () => {
+    flushSync(() => setSearching(true));
+    searchInput.current?.focus({ preventScroll: true });
+    if (trayOpen) close(); // the search comes up over the course that's leaving
+  };
   /** To the search field, from wherever the flow is (wide, the list comes back first, and the field with it). */
   const find = () => {
-    if (phone || view.page === "list") return searchInput.current?.focus();
+    if (phone) return searching ? searchInput.current?.focus() : openSearch();
+    if (view.page === "list") return searchInput.current?.focus();
     opener.current = "search";
     (document.activeElement as HTMLElement | null)?.blur();
     leave({ page: "list" });
@@ -394,6 +420,10 @@ export function App() {
     if (!phone && document.activeElement === searchInput.current)
       opener.current = "search";
     searchInput.current?.blur();
+    if (phone && searching && searchPage.current) {
+      captured.current = capture(searchPage.current, code);
+      setQuery(""); // the next search starts afresh
+    }
     setSearching(false);
     leave(
       change
@@ -417,13 +447,7 @@ export function App() {
     setQuery,
     phone,
     input: searchInput,
-    searching,
-    onSearch: () => setSearching(true),
-    onClose: () => {
-      setQuery("");
-      searchInput.current?.blur();
-      setSearching(false);
-    },
+    onClose: closeSearch,
     open,
   };
   const flow =
@@ -464,7 +488,7 @@ export function App() {
           );
           const before = real[real.indexOf(view.type) - 1];
           if (view.editing || !before)
-            leave({ page: "course", code: view.code });
+            leave({ page: "course", code: view.code, type: changing });
           else setView({ ...view, type: before });
         }}
         pick={(s) => {
@@ -521,12 +545,27 @@ export function App() {
           events={events}
           open={open}
           adding={adding}
-          openSearch={() => searchInput.current?.focus()}
           searching={searching}
-          trayOpen={view.page !== "list"}
-          search={<CourseList {...listProps} part="field" />}
-          list={<CourseList {...listProps} part="list" />}
+          trayOpen={trayOpen}
+          openSearch={openSearch}
         />
+        {/* The search: a page that comes up from below over everything. It's there from the start, under the screen, so its
+            field can take the focus the moment it's asked for. A chosen course's row becomes a tray (become.ts), and the
+            page is gone at once. */}
+        <section
+          ref={searchPage}
+          aria-label="Find a course"
+          aria-hidden={!searching}
+          className={cn(
+            "fixed inset-0 z-20 isolate flex flex-col bg-background pt-[env(safe-area-inset-top)]",
+            searching
+              ? "ease-spring transition-[translate]"
+              : "invisible translate-y-full transition-[translate,visibility] duration-(--dur-overlay) ease-in",
+            !searching && trayOpen && "transition-none",
+          )}
+        >
+          <CourseList {...listProps} />
+        </section>
         {/* Choosing a course happens in a tray over the calendar, as tall as it needs to be, so previews stay in sight. */}
         {view.page !== "list" && (
           <section

@@ -4,33 +4,45 @@ import { cn } from "../cn.ts";
 import type { WeekEvent } from "../events.ts";
 import { clock } from "../format.ts";
 
-/** A class's code, section and time (event-text in index.css fits them to `width`). The hour labels say AM or PM. */
+/**
+ * A class's code, section and time (event-text in index.css fits them to `width`). The hour labels say AM or PM. On the
+ * phone, only its code: the section and the time are a tap away, in the course's tray.
+ */
 export const EventText = ({
   e,
   small,
+  phone,
   width,
   className,
 }: {
   e: WeekEvent;
-  small: boolean;
+  small?: boolean;
+  phone?: boolean;
   width: string;
   className?: string;
-}) => (
-  <span className={cn("event-box block h-full", className)} style={{ width }}>
-    <span className="event-text">
-      <b>{e.code}</b>
-      <span>
-        <span>{e.section}</span>
-        {!small && (
-          <span className="event-time">
-            <span>{clock(e.start)}</span>
-            <span>–{clock(e.end)}</span>
+}) => {
+  const [subject, number] = e.code.split(" ");
+  return (
+    <span className={cn("event-box block h-full", className)} style={{ width }}>
+      <span className="event-text">
+        <b>
+          <span>{subject}</span> <span>{number}</span>
+        </b>
+        {!phone && (
+          <span>
+            <span>{e.section}</span>
+            {!small && (
+              <span className="event-time">
+                <span>{clock(e.start)}</span>
+                <span>–{clock(e.end)}</span>
+              </span>
+            )}
           </span>
         )}
       </span>
     </span>
-  </span>
-);
+  );
+};
 
 /** Seven drops around a block: an angle and size each, uneven so they read as a splash. */
 const DROPS = [

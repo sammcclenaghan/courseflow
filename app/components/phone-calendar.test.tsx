@@ -12,9 +12,9 @@ import {
 } from "./calendar-harness.ts";
 import { PhoneCalendar, type PhoneCalendarProps } from "./phone-calendar.tsx";
 
-// jsdom lays nothing out and can't scroll, so the phone bringing a previewed section into view (a measured
-// scrollTo) is for a browser to show; here it only mustn't stop the week being drawn.
-Element.prototype.scrollTo = () => {};
+// jsdom can't scroll; the phone must not ask it to.
+const scrollTo = vi.fn();
+Element.prototype.scrollTo = scrollTo;
 
 /** The phone calendar on Fall 2026's second week (Sep 14 – 18), on a Tuesday. */
 function show(over: Partial<PhoneCalendarProps> = {}) {
@@ -29,11 +29,9 @@ function show(over: Partial<PhoneCalendarProps> = {}) {
     events: [],
     open: vi.fn(),
     adding: false,
-    openSearch: vi.fn(),
     searching: false,
     trayOpen: false,
-    search: <input aria-label="Search courses" />,
-    list: <p>Every course</p>,
+    openSearch: vi.fn(),
     today: "2026-09-15",
     ...over,
   };
@@ -42,10 +40,17 @@ function show(over: Partial<PhoneCalendarProps> = {}) {
 
 const LECTURE = "CSC 110 Lecture A01, Monday 10:00–11:20 AM";
 
-/** Opens the Weeks tray from the header, where the week and the term are. */
-async function openWeeks(name: string | RegExp = /^Week 2\s*Fall 2026$/) {
-  fireEvent.click(screen.getByRole("button", { name }));
-  return within(await screen.findByRole("dialog", { name: "Weeks" }));
+/** Opens a menu by its button's name ("Term") and gives its choices. */
+async function choices(name: string) {
+  fireEvent.click(screen.getByRole("combobox", { name }));
+  await screen.findByRole("listbox");
+  return screen.getAllByRole("option");
+}
+/** Chooses as a keyboard does: jsdom has no pointer to press with. */
+function choose(option: HTMLElement) {
+  option.focus();
+  fireEvent.keyDown(option, { key: "Enter" });
+  fireEvent.click(option);
 }
 
 /** A finger dragged across the week from the middle of the screen. */
@@ -95,11 +100,11 @@ describe("the week", () => {
     ).toEqual({ day: "Friday", start: 870, end: 920 });
   });
 
-  it("names the week and the term, and dates its days", () => {
+  it("names the term, and dates its days", () => {
     show({ week: 3 });
-    expect(
-      screen.getByRole("button", { name: /^Week 4\s*Fall 2026$/ }),
-    ).toBeTruthy();
+    const said = (name: string) =>
+      screen.getByRole("combobox", { name }).textContent;
+    expect(said("Term")).toBe("Fall 2026");
     for (const day of ["Mon28", "Tue29", "Wed30", "Thu1", "Fri2"])
       expect(screen.getByText(day.slice(0, 3)).parentElement?.textContent).toBe(
         day,
@@ -123,18 +128,17 @@ describe("the week", () => {
     expect(screen.getByText("Mon").parentElement?.textContent).toBe("Mon14");
   });
 
-  it("stands empty, undated and without a week number while the term's weeks load", async () => {
+  it("stands empty, undated and without weeks to choose while the term's weeks load", async () => {
     const { setWeek } = show({ span: null, week: 0 });
     expect(screen.getByText("Mon").parentElement?.textContent).toBe("Mon");
     expect(classes()).toEqual([]);
     drag(-120);
     expect(setWeek).not.toHaveBeenCalled();
     // The term can still be changed; there are no weeks to pick yet.
-    const weeks = await openWeeks("Fall 2026");
-    expect(weeks.getAllByRole("radio")).toHaveLength(2);
-    expect(weeks.getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "", // Close
-    ]);
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Weeks" }).disabled,
+    ).toBe(true);
+    expect(await choices("Term")).toHaveLength(2);
   });
 });
 
@@ -162,47 +166,44 @@ describe("the day's hours", () => {
   });
 });
 
-describe("the Weeks tray", () => {
-  it("picks any week of the term, and closes", async () => {
+describe("the row of weeks", () => {
+  it("opens from Weeks, picks any week of the term, and goes", () => {
     const { setWeek } = show();
-    const weeks = await openWeeks();
-    const all = weeks
-      .getAllByRole("button")
-      .filter((b) => b.getAttribute("aria-label") !== "Close");
-    expect(all).toHaveLength(14);
-    expect(all[0].textContent).toBe("1Sep 7");
-    expect(all[13].textContent).toBe("14Dec 7");
-    expect(
-      weeks.getAllByRole("button", { current: true }).map((b) => b.textContent),
-    ).toEqual(["2Sep 14"]);
-    fireEvent.click(weeks.getByRole("button", { name: /^6\s*Oct 12$/ }));
+    const button = screen.getByRole("button", { name: "Weeks" });
+    const row = screen.getByLabelText("Weeks", { selector: "fieldset" });
+    expect(row.closest("[inert]")).toBeTruthy();
+    fireEvent.click(button);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(row.closest("[inert]")).toBeNull();
+    const weeks = within(row).getAllByRole("button");
+    expect(weeks).toHaveLength(14);
+    expect(weeks[0].textContent).toBe("Week 1Sep 7");
+    expect(weeks[13].textContent).toBe("Week 14Dec 7");
+    expect(within(row).getByRole("button", { current: true }).textContent).toBe(
+      "Week 2Sep 14",
+    );
+    fireEvent.click(weeks[5]);
     expect(setWeek).toHaveBeenCalledWith(5);
-    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(row.closest("[inert]")).toBeTruthy();
+    // Weeks itself puts it away, too, with nothing picked.
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(row.closest("[inert]")).toBeTruthy();
+    expect(setWeek).toHaveBeenCalledOnce();
   });
+});
 
+describe("the term menu", () => {
   it("switches the term", async () => {
-    const { setTerm } = show();
-    const weeks = await openWeeks();
-    const term = within(weeks.getByRole("radiogroup", { name: "Term" }));
-    expect(
-      term
-        .getAllByRole<HTMLInputElement>("radio")
-        .map((r) => [r.textContent, r.getAttribute("aria-checked")]),
-    ).toEqual([
+    const { setTerm, setWeek } = show();
+    const terms = await choices("Term");
+    expect(terms.map((t) => [t.textContent, t.ariaSelected])).toEqual([
       ["Fall 2026", "true"],
       ["Spring 2027", "false"],
     ]);
-    fireEvent.click(term.getByRole("radio", { name: "Spring 2027" }));
+    choose(terms[1]);
     expect(setTerm).toHaveBeenCalledWith("202701");
-  });
-
-  it("closes without changing anything", async () => {
-    const { setWeek, setTerm } = show();
-    const weeks = await openWeeks();
-    fireEvent.click(weeks.getByRole("button", { name: "Close" }));
-    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(setWeek).not.toHaveBeenCalled();
-    expect(setTerm).not.toHaveBeenCalled();
   });
 });
 
@@ -293,6 +294,14 @@ describe("tapping a class", () => {
   });
 });
 
+describe("a section being previewed", () => {
+  it("never scrolls the week by itself", () => {
+    scrollTo.mockClear();
+    show({ events: [cls({ preview: true })] });
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+});
+
 describe("classes at the same time", () => {
   const clash = [
     cls(),
@@ -336,25 +345,17 @@ describe("classes at the same time", () => {
 });
 
 describe("the header", () => {
-  it("opens search", () => {
-    const { openSearch } = show();
-    fireEvent.click(screen.getByRole("button", { name: "Find a course" }));
-    expect(openSearch).toHaveBeenCalledOnce();
-  });
-
-  it("shows the search field and the course list it's given", () => {
-    show({ searching: true });
-    expect(
-      screen.getByRole("textbox", { name: "Search courses" }),
-    ).toBeTruthy();
-    expect(screen.getByText("Every course")).toBeTruthy();
-  });
-
-  it("keeps the course list from screen readers until search is open", () => {
-    show();
-    expect(
-      screen.getByText("Every course").closest("[aria-hidden]"),
-    ).toBeTruthy();
-    expect(screen.queryByRole("paragraph")).toBeNull();
+  it("has the term, the weeks and the search, whether or not search is up", () => {
+    for (const searching of [false, true]) {
+      const { openSearch, unmount } = show({ searching, events: [cls()] });
+      const header = within(screen.getByRole("banner"));
+      expect(header.getByRole("combobox", { name: "Term" })).toBeTruthy();
+      expect(header.getByRole("button", { name: "Weeks" })).toBeTruthy();
+      fireEvent.click(header.getByRole("button", { name: "Find a course" }));
+      expect(openSearch).toHaveBeenCalledOnce();
+      // Nothing under the search page can be reached.
+      expect(!!classNamed(LECTURE).closest("[inert]")).toBe(searching);
+      unmount();
+    }
   });
 });
